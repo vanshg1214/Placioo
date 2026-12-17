@@ -1,0 +1,328 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design tokens — Placioo
+ *
+ * Palette rules (black, blue, white):
+ *  - White surfaces, near-black ink; neutral greys do most of the work.
+ *  - `primary` (near-black) = the single main action per view.
+ *  - `brand` (blue) = focus, links, selection and progress. Used sparingly.
+ *  - `ar` (coral) is reserved for AR actions and "live" indicators only.
+ *  - No gradients or decorative colour; all text/background pairs meet WCAG AA.
+ */
+@theme inline {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+
+  --color-ar: var(--ar);
+  --color-ar-foreground: var(--ar-foreground);
+  --color-ar-soft: var(--ar-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+
+  --color-studio: var(--studio);
+  --color-studio-raised: var(--studio-raised);
+  --color-studio-hover: var(--studio-hover);
+  --color-studio-border: var(--studio-border);
+  --color-studio-foreground: var(--studio-foreground);
+  --color-studio-muted: var(--studio-muted);
+  --color-viewport: var(--viewport);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #0a0a0b;
+  --card: #ffffff;
+  --card-foreground: #0a0a0b;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0b;
+
+  --primary: #111113;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f7f7f8;
+  --muted-foreground: #65656e;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+
+  --brand: #2563eb;
+  --brand-foreground: #1d4ed8;
+  --brand-soft: #eff5ff;
+
+  --destructive: #c8323a;
+  --border: #e6e6e9;
+  --input: #d6d6db;
+  --ring: #2563eb;
+
+  --ar: #ff5a36;
+  --ar-foreground: #ffffff;
+  --ar-soft: #fff0ec;
+  --success: #0f8a46;
+  --success-soft: #e8f7ee;
+  --warning: #9a6700;
+  --warning-soft: #fff6dc;
+
+  --sidebar: #0c0c0e;
+  --sidebar-foreground: #ededef;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #0c0c0e;
+  --sidebar-accent: #1c1c20;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #232328;
+  --sidebar-ring: #2563eb;
+
+  /* Editor frame: graphite chrome around a light, neutral viewport. */
+  --studio: #17181b;
+  --studio-raised: #202125;
+  --studio-hover: #2a2b30;
+  --studio-border: #2b2c31;
+  --studio-foreground: #ededef;
+  --studio-muted: #9b9ca4;
+  --viewport: #eeeeec;
+
+  --radius: 0.625rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading font-semibold tracking-tight text-foreground;
+  }
+
+  /* Shared product pages, catalogues and embeds use the owner's colours and typeface, not the app's. */
+  [data-public] :is(h1, h2, h3, h4) {
+    color: inherit;
+    font-family: inherit;
+  }
+}
+
+/* Autofilled fields keep the white fill instead of the browser's blue/yellow. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--foreground);
+  transition: background-color 9999s ease-out 0s;
+}
+
+/* Gentle float for the sign-in showcase; still for people who prefer less motion. */
+@keyframes showcase-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.animate-showcase-float {
+  animation: showcase-float 6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-showcase-float { animation: none; }
+}
+
+/* -------------------------------------------------------------------------
+ * Editor range slider. The filled portion is driven by the --fill custom
+ * property (0%–100%) that <SliderField> sets inline, so the track shows how
+ * far along the value is without extra markup.
+ * ----------------------------------------------------------------------- */
+.editor-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 1rem;
+  background: transparent;
+  cursor: pointer;
+  --fill: 0%;
+}
+.editor-range:focus-visible {
+  outline: none;
+}
+.editor-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #26272c var(--fill), #e3e3e6 var(--fill));
+}
+.editor-range::-moz-range-track {
+  height: 3px;
+  border-radius: 999px;
+  background: #e3e3e6;
+}
+.editor-range::-moz-range-progress {
+  height: 3px;
+  border-radius: 999px;
+  background: #26272c;
+}
+.editor-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5.5px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #c9c9ce;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.editor-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #c9c9ce;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+}
+.editor-range:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+.editor-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand) 30%, transparent);
+  border-color: var(--brand);
+}
+.editor-range:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Thin, quiet scrollbars inside editor panels. */
+.editor-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #d4d4d8 transparent;
+}
+
+/* AI materials: wait card entrance. */
+@keyframes ai-overlay-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.ai-overlay-in { animation: ai-overlay-in 0.2s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .ai-overlay-in { animation: none; }
+}
+
+/* --- Assistant "working" stage: a scan over a snapshot of the model ---------- */
+@keyframes ai-scan {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+@keyframes ai-drift {
+  0%, 100% { transform: scale(1) translateX(0); }
+  50% { transform: scale(1.04) translateX(-1.5%); }
+}
+@keyframes ai-pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+@keyframes ai-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+/* The scanning band: a fine line with a short trail behind it. */
+.ai-scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: ai-scan 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.ai-scan::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 38%;
+  background: linear-gradient(to bottom, transparent, rgb(37 99 235 / 0.1));
+}
+.ai-scan::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1px;
+  background: rgb(37 99 235 / 0.75);
+  box-shadow: 0 0 10px 1px rgb(37 99 235 / 0.35);
+}
+/* Measuring grid that the scan reveals over the model. */
+.ai-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgb(37 99 235 / 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(37 99 235 / 0.09) 1px, transparent 1px);
+  background-size: 18px 18px;
+  mask-image: radial-gradient(ellipse at center, black 35%, transparent 80%);
+}
+.ai-drift { animation: ai-drift 7s ease-in-out infinite; }
+.ai-pulse-dot { animation: ai-pulse-dot 1.1s ease-in-out infinite; }
+.ai-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  animation: ai-shimmer 1.3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-scan, .ai-drift, .ai-pulse-dot, .ai-shimmer::after { animation: none; }
+  .ai-scan { transform: translateY(0); opacity: 0.5; }
+}

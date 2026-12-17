@@ -1,0 +1,259 @@
+/*!
+ * Placioo embed: 3D viewers and "View in AR" buttons for any website.
+ *
+ *   <script src="https://YOUR-PLACIOO-ADDRESS/embed.js" async></script>
+ *
+ *   3D viewer:  <div data-placioo-model="address/product" data-height="480"></div>
+ *               options: data-ar="false"  data-rotate="true"  data-background="transparent"
+ *
+ *   AR button:  <div data-placioo-ar="address/product"></div>
+ *               options: data-label="View in your room"  data-color="#18181b"
+ *                        data-text-color="#ffffff"  data-shape="pill|rounded|square"
+ *
+ * The AR button opens the phone's own AR viewer directly: Google Scene Viewer
+ * on Android, AR Quick Look on iPhone and iPad. On a computer it shows a QR
+ * code to scan with a phone. Anything else opens the product's page, which
+ * explains what to do. Elements added later (single-page sites) are picked up
+ * automatically; window.Placioo.scan() does it on demand.
+ *
+ * Keep the AR links in step with src/lib/share/ar-links.ts.
+ */
+(function () {
+  "use strict";
+  if (window.Placioo && window.Placioo.version) return; // loaded twice: the first copy handles everything
+
+  var script =
+    document.currentScript ||
+    (function () {
+      var all = document.querySelectorAll('script[src*="embed.js"]');
+      return all[all.length - 1];
+    })();
+  var ORIGIN = new URL(script && script.src ? script.src : "/", window.location.href).origin;
+  var DONE = "placiooReady";
+  var cache = {};
+
+  function ref(value) {
+    var parts = String(value || "").trim().split("/");
+    if (parts.length !== 2 || !/^[a-z0-9-]{3,40}$/i.test(parts[0]) || !/^[a-z0-9-]{1,120}$/i.test(parts[1])) return null;
+    return { site: parts[0].toLowerCase(), product: parts[1] };
+  }
+
+  function path(r) {
+    return encodeURIComponent(r.site) + "/" + encodeURIComponent(r.product);
+  }
+
+  function platform() {
+    var ua = navigator.userAgent;
+    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "ios";
+    if (/Android/i.test(ua)) return "android";
+    return "desktop";
+  }
+
+  // In-app browsers (Instagram, Facebook...) can't start AR: the product page tells visitors how to open it properly.
+  var IN_APP = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|MicroMessenger|TikTok|musical_ly|BytedanceWebview|Snapchat|LinkedInApp|Pinterest|\bLine\//i;
+
+  function load(r) {
+    var key = path(r);
+    if (!cache[key]) {
+      cache[key] = fetch(ORIGIN + "/api/share/" + key, { credentials: "omit" }).then(function (response) {
+        if (response.status === 404) return null;
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      });
+      cache[key].catch(function () {
+        delete cache[key]; // a network blip shouldn't break the button for the whole visit
+      });
+    }
+    return cache[key];
+  }
+
+  /* ---------------------------------------------------------------- 3D viewer */
+
+  function mountModel(el) {
+    var r = ref(el.getAttribute("data-placioo-model"));
+    if (!r) return warn(el, "data-placioo-model should look like \"address/product\"");
+    var params = [];
+    if (el.getAttribute("data-ar") === "false") params.push("ar=0");
+    if (el.getAttribute("data-rotate") === "true") params.push("rotate=1");
+    if (el.getAttribute("data-background") === "transparent") params.push("bg=transparent");
+
+    var height = el.getAttribute("data-height");
+    var frame = document.createElement("iframe");
+    frame.src = ORIGIN + "/embed/" + path(r) + (params.length ? "?" + params.join("&") : "");
+    frame.title = el.getAttribute("data-title") || "3D view of the product";
+    frame.loading = "lazy";
+    frame.allow = "xr-spatial-tracking; fullscreen";
+    frame.setAttribute("allowfullscreen", "");
+    frame.style.cssText =
+      "display:block;width:100%;border:0;background:transparent;height:" +
+      (height ? (/^\d+$/.test(height) ? height + "px" : height) : el.clientHeight > 0 ? el.clientHeight + "px" : "480px");
+    el.replaceChildren(frame);
+  }
+
+  /* ---------------------------------------------------------------- AR button */
+
+  var STYLE =
+    ":host{display:inline-block;position:relative;font:inherit;line-height:1}" +
+    "button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:.5em;" +
+    "padding:.85em 1.35em;font:600 15px/1.2 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;cursor:pointer;" +
+    "background:var(--c);color:var(--t);border-radius:var(--r);transition:filter .15s;-webkit-tap-highlight-color:transparent}" +
+    "button:hover{filter:brightness(1.1)}button:focus-visible{outline:3px solid var(--c);outline-offset:3px}" +
+    "button[aria-busy=true]{opacity:.7;cursor:progress}svg{width:1.15em;height:1.15em;flex:none}" +
+    ".pop{position:absolute;z-index:2147483000;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);display:flex;gap:14px;" +
+    "align-items:center;width:300px;max-width:90vw;box-sizing:border-box;padding:14px;background:#fff;color:#18181b;border-radius:12px;" +
+    "border:1px solid rgba(0,0,0,.1);box-shadow:0 12px 32px -8px rgba(0,0,0,.3);font:13px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-align:left}" +
+    ".pop img{width:112px;height:112px;flex:none;border-radius:6px}.pop b{display:block;font-size:14px;margin-bottom:4px}" +
+    ".pop p{margin:0;color:#52525b}.x{all:unset;position:absolute;top:6px;right:8px;cursor:pointer;color:#71717a;font-size:18px;line-height:1;padding:4px}";
+
+  var ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg>';
+
+  var RADIUS = { pill: "999px", rounded: "10px", square: "0" };
+
+  function mountButton(el) {
+    var r = ref(el.getAttribute("data-placioo-ar"));
+    if (!r) return warn(el, "data-placioo-ar should look like \"address/product\"");
+
+    var root = el.shadowRoot || el.attachShadow({ mode: "open" });
+    root.innerHTML = "<style>" + STYLE + "</style>";
+    var host = root.host;
+    host.style.setProperty("--c", el.getAttribute("data-color") || "#18181b");
+    host.style.setProperty("--t", el.getAttribute("data-text-color") || "#ffffff");
+    host.style.setProperty("--r", RADIUS[el.getAttribute("data-shape")] || RADIUS.pill);
+
+    var button = document.createElement("button");
+    button.type = "button";
+    button.innerHTML = ICON + "<span></span>";
+    var text = button.querySelector("span");
+    text.textContent = el.getAttribute("data-label") || "View in your room";
+    root.appendChild(button);
+
+    var data;
+    var state = load(r).then(
+      function (result) {
+        data = result;
+        if (data === null) {
+          host.hidden = true; // not shared (any more): show nothing rather than a broken button
+          warn(el, "\"" + r.site + "/" + r.product + "\" isn't shared, or sharing was stopped");
+        } else if (data.ar === null && data.mode !== "local") {
+          host.hidden = true; // the owner turned AR off for this product
+        } else if (!el.getAttribute("data-label") && data.label) {
+          text.textContent = data.label;
+        }
+      },
+      function () {
+        data = undefined;
+      },
+    );
+
+    button.addEventListener("click", function () {
+      // AR must start inside the tap itself; if the data isn't here yet, wait once and fall back to the page.
+      if (data === undefined) {
+        button.setAttribute("aria-busy", "true");
+        state.then(function () {
+          button.removeAttribute("aria-busy");
+          openPage(data, r);
+        });
+        return;
+      }
+      start(data, r, root, button);
+    });
+  }
+
+  function start(data, r, root, button) {
+    if (!data || data.mode === "local" || !data.ar) return openPage(data, r);
+    var device = platform();
+    if (device === "desktop") return showQr(data, root, button);
+    if (IN_APP.test(navigator.userAgent)) return openPage(data, r);
+
+    if (device === "android") {
+      window.location.href = data.ar.androidUrl;
+      return;
+    }
+    var link = document.createElement("a");
+    if (data.ar.iosUrl && link.relList && link.relList.supports && link.relList.supports("ar")) {
+      // AR Quick Look opens from a rel="ar" link that wraps an image.
+      link.rel = "ar";
+      link.href = data.ar.iosUrl;
+      link.appendChild(document.createElement("img"));
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(function () {
+        link.remove();
+      }, 1000);
+      return;
+    }
+    openPage(data, r);
+  }
+
+  function openPage(data, r) {
+    var url = data && data.pageUrl ? data.pageUrl : ORIGIN + "/p/" + path(r);
+    window.open(url + (url.indexOf("?") < 0 ? "?" : "&") + "ar=1", "_blank", "noopener");
+  }
+
+  function showQr(data, root, button) {
+    var existing = root.querySelector(".pop");
+    if (existing) return existing.remove();
+    var pop = document.createElement("div");
+    pop.className = "pop";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", "Scan to view in AR");
+    pop.innerHTML = '<img alt="QR code that opens this product on a phone"><div><b>Scan to view in AR</b><p></p></div><button class="x" type="button" aria-label="Close">×</button>';
+    pop.querySelector("img").src = data.qrUrl;
+    pop.querySelector("p").textContent = "Point your phone's camera at the code. AR runs on phones and tablets.";
+    root.appendChild(pop);
+
+    function close(event) {
+      if (event && event.type === "keydown" && event.key !== "Escape") return;
+      if (event && event.type === "pointerdown" && event.composedPath().indexOf(root.host) >= 0) return;
+      pop.remove();
+      document.removeEventListener("pointerdown", close, true);
+      document.removeEventListener("keydown", close, true);
+      if (event && event.type === "keydown") button.focus();
+    }
+    pop.querySelector(".x").addEventListener("click", function () {
+      close();
+      button.focus();
+    });
+    document.addEventListener("pointerdown", close, true);
+    document.addEventListener("keydown", close, true);
+  }
+
+  /* ---------------------------------------------------------------- wiring */
+
+  function warn(el, message) {
+    if (window.console) console.warn("[Placioo] " + message, el);
+  }
+
+  function scan(scope) {
+    var root = scope || document;
+    root.querySelectorAll("[data-placioo-model],[data-placioo-ar]").forEach(function (el) {
+      if (el.dataset[DONE]) return;
+      el.dataset[DONE] = "1";
+      if (el.hasAttribute("data-placioo-model")) mountModel(el);
+      else mountButton(el);
+    });
+  }
+
+  window.Placioo = { version: "1", scan: function () { scan(); } };
+
+  function boot() {
+    scan();
+    if (window.MutationObserver) {
+      var queued = false;
+      new MutationObserver(function () {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(function () {
+          queued = false;
+          scan();
+        });
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
