@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, ExternalLink, Link2, Box, ScanLine } from "lucide-react";
+import { Download, ExternalLink, Link2, Box, ScanLine, Video } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useMemo, useState } from "react";
 
@@ -25,15 +25,17 @@ import {
 import { cn } from "@/lib/utils";
 import { ColorField } from "./controls";
 import { CopyCode, CopyLink } from "./copy-field";
+import { TurntableTab } from "./turntable-tab";
 
 /* eslint-disable @next/next/no-img-element -- generated data: URLs need no optimisation */
 
-type Tab = "link" | "model" | "button";
+type Tab = "link" | "model" | "button" | "video";
 
 const TABS: ReadonlyArray<{ id: Tab; label: string; icon: typeof Link2 }> = [
   { id: "link", label: "Link & QR code", icon: Link2 },
   { id: "model", label: "3D viewer embed", icon: Box },
   { id: "button", label: "AR button embed", icon: ScanLine },
+  { id: "video", label: "Turntable video", icon: Video },
 ];
 
 const SHAPES: ReadonlyArray<{ id: ButtonShape; label: string }> = [
@@ -75,7 +77,7 @@ export function ShareProductDialog({
         <DialogHeader className="border-b px-6 pt-5 pb-4">
           <DialogTitle className="text-lg">Share {product.name}</DialogTitle>
           <DialogDescription>
-            Send the link, print the QR code, or add the 3D viewer and AR button to your own website.
+            Send the link, print the QR code, add the 3D viewer and AR button to your own website, or make a video.
           </DialogDescription>
           <div role="tablist" aria-label="How to share" className="mt-3 flex flex-wrap gap-1">
             {TABS.map(({ id, label, icon: Icon }) => (
@@ -102,6 +104,7 @@ export function ShareProductDialog({
           {tab === "link" && <LinkTab origin={origin} site={site} product={product} />}
           {tab === "model" && <ModelTab origin={origin} site={site} product={product} />}
           {tab === "button" && <ButtonTab origin={origin} site={site} product={product} arLabel={arLabel} />}
+          {tab === "video" && <TurntableTab product={product} />}
         </div>
       </DialogContent>
     </Dialog>

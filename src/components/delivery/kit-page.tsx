@@ -1,6 +1,7 @@
 "use client";
 
-import { Box, ChevronDown, Download, ExternalLink, QrCode } from "lucide-react";
+import { Box, ChevronDown, Download, ExternalLink, Printer, QrCode } from "lucide-react";
+import Link from "next/link";
 import QRCode from "qrcode";
 import { useState } from "react";
 
@@ -24,6 +25,7 @@ import {
   modelIframeSnippet,
 } from "@/lib/share/snippets";
 import { cn } from "@/lib/utils";
+import { QrSheet } from "./qr-sheet";
 import { pluralize } from "@/lib/utils/format";
 
 /* eslint-disable @next/next/no-img-element -- public files and generated QR codes */
@@ -34,7 +36,15 @@ export function ClientKitPage({ token, initial }: { token: string; initial: Bran
   const kit = usePublicData(["kit", token], initial, () => getBackend().publish.getBrandKit(token));
   if (kit === undefined) return <PublicLoading />;
   if (!kit) return <PublicNotFound local={initial === undefined} title="This page isn’t available" />;
-  return <KitView kit={kit} />;
+  return <KitView kit={kit} token={token} />;
+}
+
+/** The delivery page's products as QR codes on A4 pages. */
+export function KitQrSheet({ token, initial }: { token: string; initial: BrandKit | null | undefined }) {
+  const kit = usePublicData(["kit", token], initial, () => getBackend().publish.getBrandKit(token));
+  if (kit === undefined) return <PublicLoading />;
+  if (!kit) return <PublicNotFound local={initial === undefined} title="This page isn’t available" />;
+  return <QrSheet site={kit.site} back={{ href: PUBLIC_ROUTES.kit(token), label: "Back to your kit" }} />;
 }
 
 /** Public storage files download (rather than open) with `?download=`; local files are same-origin and download anyway. */
@@ -53,7 +63,7 @@ async function saveQr(url: string, fileName: string) {
   link.click();
 }
 
-function KitView({ kit }: { kit: BrandKit }) {
+function KitView({ kit, token }: { kit: BrandKit; token: string }) {
   const origin = usePageOrigin();
   const { site, preparedBy } = kit;
   const collections = site.collections.filter((c) => c.products.length > 0);
@@ -77,6 +87,9 @@ function KitView({ kit }: { kit: BrandKit }) {
             </Button>
             <Button size="lg" variant="outline" nativeButton={false} render={<a href={PUBLIC_ROUTES.brand(site.brand.slug)} target="_blank" rel="noreferrer" />}>
               <ExternalLink /> Open your website
+            </Button>
+            <Button size="lg" variant="outline" nativeButton={false} render={<Link href={`${PUBLIC_ROUTES.kit(token)}/qr-codes`} />}>
+              <Printer /> Print QR codes
             </Button>
           </div>
           <p className="mt-4 text-sm text-[#71717a]">

@@ -208,3 +208,39 @@ describe("delivery page links", () => {
     expect((await brands.setKitLink(brand.id, "create").catch((e) => e)).code).toBe("not_found");
   });
 });
+
+describe("the QR print sheet", () => {
+  it("lists each live product once, in website order, filtered by collection", async () => {
+    const { sheetItems, paginate } = await import("@/lib/delivery/qr-sheet");
+    const all = sheetItems(site, null);
+    expect(all.map((i) => i.product.slug)).toEqual(["kitchen-tap", "basin-mixer", "rain-shower"]);
+    expect(all[2].collection).toBe("Bathroom");
+    expect(sheetItems(site, new Set(["bathroom"])).map((i) => i.product.slug)).toEqual(["rain-shower"]);
+    expect(sheetItems(site, new Set())).toEqual([]);
+
+    const twice: BrandSite = { ...site, collections: [...site.collections, collection("again", "Again", [product("kitchen-tap")])] };
+    expect(sheetItems(twice, null)).toHaveLength(3);
+
+    expect(paginate([1, 2, 3, 4, 5, 6, 7], 6)).toEqual([[1, 2, 3, 4, 5, 6], [7]]);
+    expect(paginate([], 6)).toEqual([]);
+  });
+});
+
+describe("the turntable video", () => {
+  it("starts from the product's saved camera, or a three-quarter view", async () => {
+    const { startingOrbit } = await import("@/lib/media/turntable");
+    expect(startingOrbit("45deg 70deg 2.5m")).toEqual({ theta: 45, phi: "70deg", radius: "2.5m" });
+    expect(startingOrbit("-12.5deg 80deg 105%")).toEqual({ theta: -12.5, phi: "80deg", radius: "105%" });
+    expect(startingOrbit(`${Math.PI}rad 1.2rad 3m`).theta).toBeCloseTo(180);
+    expect(startingOrbit(null)).toEqual({ theta: 30, phi: "75deg", radius: "auto" });
+    expect(startingOrbit("auto auto auto")).toEqual({ theta: 30, phi: "75deg", radius: "auto" });
+  });
+
+  it("records MP4 where the browser can, WebM otherwise, and names the file", async () => {
+    const { pickVideoType, turntableFileName } = await import("@/lib/media/turntable");
+    expect(pickVideoType((t) => t.startsWith("video/mp4"))?.extension).toBe("mp4");
+    expect(pickVideoType((t) => t === "video/webm")?.mime).toBe("video/webm");
+    expect(pickVideoType(() => false)).toBeNull();
+    expect(turntableFileName("kitchen-tap", "story", "mp4")).toBe("kitchen-tap-360-story.mp4");
+  });
+});

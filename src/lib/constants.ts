@@ -21,6 +21,8 @@ export const ROUTES = {
   brand: (id: string) => `/brands/${id}`,
   brandWebsite: (id: string) => `/brands/${id}/website`,
   brandShare: (id: string) => `/brands/${id}/share`,
+  /** The brand's QR codes on A4 pages, for printing (no app shell). */
+  brandQrCodes: (id: string) => `/brands/${id}/qr-codes`,
   brandSettings: (id: string) => `/brands/${id}/settings`,
   project: (id: string) => `/projects/${id}`,
   projectSettings: (id: string) => `/projects/${id}/settings`,

@@ -1,6 +1,7 @@
 "use client";
 
-import { Download, ExternalLink, FileArchive, Send } from "lucide-react";
+import { Download, ExternalLink, FileArchive, Printer, Send } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -10,7 +11,7 @@ import { useArPackDownload } from "@/hooks/use-ar-pack";
 import { useBrandKitLink } from "@/hooks/use-brands";
 import { useLiveBrandSite } from "@/hooks/use-catalog";
 import { usePageOrigin } from "@/hooks/use-origin";
-import { PUBLIC_ROUTES } from "@/lib/constants";
+import { PUBLIC_ROUTES, ROUTES } from "@/lib/constants";
 import type { Brand } from "@/types/domain";
 
 /**
@@ -28,7 +29,10 @@ export function ClientDelivery({ brand, hasLive }: { brand: Brand; hasLive: bool
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <DeliveryPageCard brand={brand} hasLive={hasLive} />
-        <FilesPackCard brand={brand} hasLive={hasLive} />
+        <div className="grid gap-4">
+          <FilesPackCard brand={brand} hasLive={hasLive} />
+          <PrintCard brand={brand} hasLive={hasLive} />
+        </div>
       </div>
     </section>
   );
@@ -112,6 +116,35 @@ function DeliveryPageCard({ brand, hasLive }: { brand: Brand; hasLive: boolean }
   );
 }
 
+function PrintCard({ brand, hasLive }: { brand: Brand; hasLive: boolean }) {
+  return (
+    <div className="flex flex-col rounded-xl border bg-card p-5">
+      <div className="flex items-start gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
+          <Printer className="size-[1.125rem]" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <h3 className="font-semibold">QR codes to print</h3>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+            A4 sheets of cards, small labels or posters for shelves, packaging and showrooms. Print them or save a PDF for a print shop.
+          </p>
+        </div>
+      </div>
+      <div className="mt-4">
+        {hasLive ? (
+          <Button variant="outline" nativeButton={false} render={<Link href={ROUTES.brandQrCodes(brand.id)} />}>
+            <Printer /> Open print sheet
+          </Button>
+        ) : (
+          <Button variant="outline" disabled>
+            <Printer /> Open print sheet
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function FilesPackCard({ brand, hasLive }: { brand: Brand; hasLive: boolean }) {
   const site = useLiveBrandSite(hasLive ? brand.slug : null);
   const pack = useArPackDownload();
@@ -131,7 +164,7 @@ function FilesPackCard({ brand, hasLive }: { brand: Brand; hasLive: boolean }) {
           </p>
         </div>
       </div>
-      <div className="mt-4 flex flex-1 items-end">
+      <div className="mt-4">
         <Button variant="outline" onClick={() => site.data && void pack.download(site.data)} disabled={!site.data || products === 0 || pack.busy}>
           <Download /> {pack.label ?? (products > 0 ? `Download ZIP (${products} ${products === 1 ? "product" : "products"})` : "Download ZIP")}
         </Button>
