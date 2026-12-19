@@ -106,7 +106,8 @@ await fails(alice, "select public.admin_list_users()", [], "non-admin blocked fr
 await fails(null, "select public.admin_list_users()", [], "anon blocked from admin_list_users", "permission denied");
 
 // --- content tracking -----------------------------------------------------
-const proj = (await one(as(alice, "insert into public.projects (user_id, name) values ($1, 'Sofas') returning id", [alice]))).id;
+const brand = (await one(as(alice, "insert into public.brands (user_id, name, slug) values ($1, 'Alice Home', 'alice-home') returning id", [alice]))).id;
+const proj = (await one(as(alice, "insert into public.projects (user_id, brand_id, name) values ($1, $2, 'Sofas') returning id", [alice, brand]))).id;
 await as(alice, "update public.projects set name = 'Sofas 2026' where id = $1", [proj]);
 const prod = (await one(as(alice, "insert into public.products (project_id, name, status) values ($1, 'Chair', 'draft') returning id", [proj]))).id;
 await as(alice, "update public.products set status = 'active' where id = $1", [prod]);
@@ -117,7 +118,7 @@ const publicId = (await one(su("select public_id from public.catalog_configs whe
 await su(`insert into storage.objects (bucket_id, name, metadata) values
   ('originals', $1, '{"size": 1000}'), ('derived', $2, '{"size": 200}'), ('published', $3, '{"size": 50}')`,
   [`${alice}/${proj}/${prod}/models/a.glb`, `${alice}/${proj}/${prod}/thumb.webp`, `${publicId}/v1/a.glb`]);
-const snap = JSON.stringify({ products: [{ id: 1 }, { id: 2 }] });
+const snap = JSON.stringify({ products: [{ id: "p-chair", slug: "chair" }, { id: "p-lamp", slug: "lamp" }] });
 const site = (await one(as(alice, `insert into public.published_sites (project_id, user_id, slug, snapshot) values ($1, $2, 'alice-shop', $3) returning id`, [proj, alice, snap]))).id;
 await as(alice, "update public.published_sites set version = 2 where id = $1", [site]);
 
@@ -126,7 +127,7 @@ ok(JSON.stringify(ce) === JSON.stringify(["project.created", "project.renamed", 
 const actor = await one(su("select count(*)::int n from public.audit_events where user_id = $1 and actor_id = $1", [alice]));
 ok(actor.n >= 8, "events record the acting user");
 
-ok((await one(as(null, "select public.get_published_site('alice-shop') s"))).s !== null, "anon sees live site");
+ok((await one(as(null, "select public.get_brand_collection('alice-home', 'alice-shop') s"))).s !== null, "anon sees live site");
 
 // --- admin ---------------------------------------------------------------
 await su("update public.profiles set role = 'admin' where id = $1", [admin]);
@@ -174,18 +175,18 @@ ok((await one(su("select role from public.profiles where id = $1", [bob]))).role
 await as(admin, "select public.admin_set_user_status($1, 'suspended', 'Payment fraud')", [alice]);
 ok((await as(alice, "select * from public.projects")).rows.length === 0, "suspended user sees no projects");
 ok((await as(alice, "select * from public.products")).rows.length === 0, "suspended user sees no products");
-await fails(alice, "insert into public.projects (user_id, name) values ($1, 'x')", [alice], "suspended user cannot create", "row-level security");
+await fails(alice, "insert into public.projects (user_id, brand_id, name) values ($1, $2, 'x')", [alice, brand], "suspended user cannot create", "row-level security");
 ok((await as(alice, "select status, suspended_reason from public.profiles where id = $1", [alice])).rows[0]?.suspended_reason === "Payment fraud", "suspended user can read the reason");
 ok((await as(alice, "select * from storage.objects where bucket_id = 'originals'")).rows.length === 0, "suspended user loses storage access");
-ok((await one(as(null, "select public.get_published_site('alice-shop') s"))).s === null, "suspended owner's site is offline");
+ok((await one(as(null, "select public.get_brand_collection('alice-home', 'alice-shop') s"))).s === null, "suspended owner's site is offline");
 await fails(alice, "select public.admin_overview()", [], "suspended user still not admin", "forbidden");
 await as(admin, "select public.admin_set_user_status($1, 'active')", [alice]);
 ok((await as(alice, "select * from public.projects")).rows.length === 1, "reactivated user sees projects again");
-ok((await one(as(null, "select public.get_published_site('alice-shop') s"))).s !== null, "site back after reactivation");
+ok((await one(as(null, "select public.get_brand_collection('alice-home', 'alice-shop') s"))).s !== null, "site back after reactivation");
 
 // --- takedown -------------------------------------------------------------------
 await as(admin, "select public.admin_take_down_site($1, 'Counterfeit goods')", [site]);
-ok((await one(as(null, "select public.get_published_site('alice-shop') s"))).s === null, "taken-down site is offline");
+ok((await one(as(null, "select public.get_brand_collection('alice-home', 'alice-shop') s"))).s === null, "taken-down site is offline");
 await as(alice, `insert into public.published_sites (project_id, user_id, slug, snapshot, version) values ($1, $2, 'alice-shop', $3, 3)
   on conflict (project_id) do update set is_published = true, snapshot = excluded.snapshot, version = excluded.version`, [proj, alice, snap]);
 const after = await one(su("select taken_down_at, version from public.published_sites where id = $1", [site]));
@@ -198,11 +199,43 @@ ok(del.rows.length === 0, "owner cannot delete a taken-down site");
 const own = (await as(alice, "select taken_down_reason from public.published_sites where id = $1", [site])).rows[0];
 ok(own?.taken_down_reason === "Counterfeit goods", "owner can read the takedown reason");
 await as(admin, "select public.admin_restore_site($1)", [site]);
-ok((await one(as(null, "select public.get_published_site('alice-shop') s"))).s !== null, "restored site is live");
+ok((await one(as(null, "select public.get_brand_collection('alice-home', 'alice-shop') s"))).s !== null, "restored site is live");
 
 const actions = (await one(as(admin, "select public.admin_list_actions() a"))).a;
 const names = actions.actions.map((a) => a.action);
 ok(names.includes("user.suspend") && names.includes("site.take_down") && names.includes("site.restore") && actions.actions[0].adminEmail === "admin@platform.com", `admin actions logged ${names}`);
+
+// --- brands, delivery page, analytics, custom domains (migrations 000009-000012) ---------
+ok((await one(as(null, "select public.get_brand_site('alice-home') s"))).s !== null, "anon sees the brand's website");
+ok((await one(as(null, "select public.get_brand_product('alice-home', 'chair') s"))).s !== null, "anon sees a live product");
+ok((await one(as(null, "select public.get_brand_product('alice-home', 'draft') s"))).s === null, "a product that isn't live stays hidden");
+await fails(alice, "insert into public.projects (user_id, brand_id, name) values ($1, $2, 'x')", [alice, (await one(as(bob, "insert into public.brands (user_id, name, slug) values ($1, 'Bob Co', 'bob-co') returning id", [bob]))).id], "a collection cannot go in someone else's brand", "row-level security");
+
+const token = "Abcdefghij0123456789xyz";
+await as(alice, "update public.brands set kit_token = $1 where id = $2", [token, brand]);
+const kit = (await one(as(null, "select public.get_brand_kit($1) k", [token]))).k;
+ok(kit?.brand?.slug === "alice-home" && kit.collections.length === 1 && kit.brand.domain === null, `delivery page opens with its code ${JSON.stringify(kit?.brand)}`);
+ok((await one(as(null, "select public.get_brand_kit('WrongCode0123456789abc') k"))).k === null, "a wrong delivery code shows nothing");
+
+for (const [product, kind, source] of [["chair", "view", "qr"], ["chair", "view", "qr"], ["chair", "ar", "qr"], ["lamp", "interact", "embed"], ["draft", "view", "link"], ["chair", "hack", "link"], ["chair", "view", "email"]]) {
+  await as(null, "select public.record_product_event('alice-home', $1, $2, $3)", [product, kind, source]);
+}
+await as(null, "select public.record_product_event('nobody-here', 'chair', 'view', 'link')");
+const stats = (await as(alice, "select product_id, source, views, interactions, ar_starts from public.product_stats order by product_id, source")).rows;
+ok(JSON.stringify(stats) === JSON.stringify([
+  { product_id: "p-chair", source: "qr", views: 2, interactions: 0, ar_starts: 1 },
+  { product_id: "p-lamp", source: "embed", views: 0, interactions: 1, ar_starts: 0 },
+]), `visitors are counted for live products only ${JSON.stringify(stats)}`);
+ok((await as(bob, "select * from public.product_stats")).rows.length === 0, "other users cannot see a brand's numbers");
+ok((await as(null, "select * from public.product_stats").catch(() => ({ rows: [] }))).rows.length === 0, "visitors cannot read the numbers");
+await fails(alice, "update public.product_stats set views = 9999", [], "owners cannot change the numbers", "permission denied");
+
+await as(alice, "update public.brands set custom_domain = 'ar.alicehome.com' where id = $1", [brand]);
+ok((await one(as(null, "select public.brand_for_domain('AR.AliceHome.com') b"))).b === "alice-home", "a connected domain finds its brand");
+ok((await one(as(null, "select public.brand_for_domain('unknown.com') b"))).b === null, "an unknown domain finds nothing");
+await fails(bob, "update public.brands set custom_domain = 'ar.alicehome.com' where slug = 'bob-co'", [], "two brands cannot share a domain", "duplicate key");
+await fails(alice, "update public.brands set custom_domain = 'Not A Domain' where id = $1", [brand], "the domain must be a clean host name", "check constraint");
+ok((await one(as(null, "select public.get_brand_kit($1) k", [token]))).k.brand.domain === "ar.alicehome.com", "the delivery page shows the domain");
 
 // --- AI allowance ------------------------------------------------------------------
 const aiCount = async (uid) =>
