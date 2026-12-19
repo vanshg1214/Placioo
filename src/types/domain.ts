@@ -3,6 +3,8 @@
  * Dates are ISO-8601 strings so they serialise safely across boundaries.
  */
 
+import type { BrandSiteConfig } from "@/lib/brand-site/schema";
+
 export type AccountRole = "user" | "admin";
 export type AccountStatus = "active" | "suspended";
 
@@ -32,6 +34,8 @@ export interface Brand {
   /** Public address: the first part of every link of the brand. Unique on the platform. */
   slug: string;
   description: string;
+  /** The brand's website settings (the page at /p/<slug>). */
+  site: BrandSiteConfig;
   createdAt: string;
   updatedAt: string;
 }

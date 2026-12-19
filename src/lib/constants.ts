@@ -19,6 +19,7 @@ export const ROUTES = {
   settings: "/settings",
 
   brand: (id: string) => `/brands/${id}`,
+  brandWebsite: (id: string) => `/brands/${id}/website`,
   brandShare: (id: string) => `/brands/${id}/share`,
   brandSettings: (id: string) => `/brands/${id}/settings`,
   project: (id: string) => `/projects/${id}`,

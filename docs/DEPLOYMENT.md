@@ -7,7 +7,7 @@ people once the app runs on a public **https** address.
 ## 1. Supabase
 
 1. Create a project at supabase.com (pick the region closest to your users).
-2. SQL editor: run every file in `supabase/migrations/` **in order**, 000001 to 000009.
+2. SQL editor: run every file in `supabase/migrations/` **in order**, 000001 to 000010.
 3. Authentication → URL configuration:
    - Site URL: your live address, e.g. `https://placioo.vercel.app`
    - Redirect URLs: add `https://<your address>/auth/callback` and `https://<your address>/auth/confirm`

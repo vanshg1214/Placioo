@@ -1,3 +1,4 @@
+import { createDefaultBrandSite, parseBrandSiteConfig } from "@/lib/brand-site/schema";
 import { RESERVED_SLUGS, validateSiteSlug } from "@/lib/catalog/slug";
 import { AppError } from "@/lib/errors";
 import type { Brand } from "@/types/domain";
@@ -17,17 +18,20 @@ function requireFreeSlug(db: LocalDatabase, slug: string, brandId?: string): voi
   if (status !== "available") throw new AppError("invalid_input", validateSiteSlug(slug) ?? "That address isn't valid.");
 }
 
+/** A copy for callers; brands saved before websites existed get the default website. */
+const toBrand = (brand: Brand): Brand => ({ ...brand, site: parseBrandSiteConfig(brand.site) });
+
 export function createLocalBrands(): BrandRepository {
   return {
     async list() {
       return ownedBrands(readDb())
         .toSorted((a, b) => a.name.localeCompare(b.name))
-        .map((brand) => ({ ...brand }));
+        .map(toBrand);
     },
 
     async get(id) {
       const brand = ownedBrands(readDb()).find((b) => b.id === id);
-      return brand ? { ...brand } : null;
+      return brand ? toBrand(brand) : null;
     },
 
     async create({ name, slug, description }) {
@@ -35,9 +39,9 @@ export function createLocalBrands(): BrandRepository {
         const userId = requireUserId(db);
         requireFreeSlug(db, slug);
         const now = new Date().toISOString();
-        const brand: Brand = { id: newId(), userId, name, slug, description, createdAt: now, updatedAt: now };
+        const brand: Brand = { id: newId(), userId, name, slug, description, site: createDefaultBrandSite(), createdAt: now, updatedAt: now };
         db.brands.push(brand);
-        return { ...brand };
+        return toBrand(brand);
       });
     },
 
@@ -51,7 +55,16 @@ export function createLocalBrands(): BrandRepository {
         if (input.name !== undefined) brand.name = input.name;
         if (input.description !== undefined) brand.description = input.description;
         brand.updatedAt = new Date().toISOString();
-        return { ...brand };
+        return toBrand(brand);
+      });
+    },
+
+    async saveSite(id, site) {
+      return updateDb((db) => {
+        const brand = findOwnedBrand(db, id);
+        brand.site = parseBrandSiteConfig(site);
+        brand.updatedAt = new Date().toISOString();
+        return toBrand(brand);
       });
     },
 

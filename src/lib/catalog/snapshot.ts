@@ -1,4 +1,5 @@
 import { arModes, type ArConfig, type ArPlacement, type ArScaleMode } from "@/lib/ar/schema";
+import { parseBrandSiteConfig, type BrandSiteConfig } from "@/lib/brand-site/schema";
 import type { Product } from "@/types/domain";
 import { CATALOG_CONFIG_VERSION, parseCatalogConfig, type CatalogConfig, type CatalogueSettings } from "./schema";
 import type { ViewerLook } from "./viewer-look";
@@ -63,7 +64,7 @@ export interface ProductPublication {
 
 /** A brand and its live collections: what the brand page shows. */
 export interface BrandSite {
-  brand: SnapshotBrand & { description: string };
+  brand: SnapshotBrand & { description: string; site: BrandSiteConfig };
   collections: ShareSnapshot[];
 }
 
@@ -287,9 +288,10 @@ export function parseBrandSite(input: unknown): BrandSite | null {
   const root = obj(input);
   const brand = parseBrand(root.brand);
   if (!brand) return null;
+  const site = parseBrandSiteConfig(obj(root.brand).site);
   const collections = (Array.isArray(root.collections) ? root.collections : []).flatMap((raw) => {
     const snapshot = parseSnapshot(raw);
     return snapshot ? [withBrand(snapshot, brand)] : [];
   });
-  return { brand, collections };
+  return { brand: { ...brand, site }, collections };
 }

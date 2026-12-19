@@ -14,6 +14,7 @@ import { PUBLIC_ROUTES, ROUTES } from "@/lib/constants";
 
 const TABS: readonly TabDefinition[] = [
   { label: "Collections", segment: "" },
+  { label: "Website", segment: "website" },
   { label: "Share", segment: "share" },
   { label: "Settings", segment: "settings" },
 ];

@@ -1,3 +1,4 @@
+import { parseBrandSiteConfig, type BrandSiteConfig } from "@/lib/brand-site/schema";
 import { RESERVED_SLUGS, validateSiteSlug } from "@/lib/catalog/slug";
 import { AppError } from "@/lib/errors";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
@@ -11,11 +12,12 @@ interface BrandRow {
   name: string;
   slug: string;
   description: string;
+  site_config: unknown;
   created_at: string;
   updated_at: string;
 }
 
-const COLUMNS = "id,user_id,name,slug,description,created_at,updated_at";
+const COLUMNS = "id,user_id,name,slug,description,site_config,created_at,updated_at";
 
 const toBrand = (row: BrandRow): Brand => ({
   id: row.id,
@@ -23,6 +25,7 @@ const toBrand = (row: BrandRow): Brand => ({
   name: row.name,
   slug: row.slug,
   description: row.description,
+  site: parseBrandSiteConfig(row.site_config),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -81,6 +84,17 @@ export function createSupabaseBrands(): BrandRepository {
         .select(COLUMNS)
         .single<BrandRow>();
       if (error) throw brandError(error);
+      return toBrand(data);
+    },
+
+    async saveSite(id, site: BrandSiteConfig) {
+      const { data, error } = await supabase
+        .from("brands")
+        .update({ site_config: parseBrandSiteConfig(site) })
+        .eq("id", id)
+        .select(COLUMNS)
+        .single<BrandRow>();
+      if (error) throw toAppError(error);
       return toBrand(data);
     },
 

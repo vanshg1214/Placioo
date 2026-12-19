@@ -103,7 +103,7 @@ export async function brandMetadata(brand: string): Promise<Metadata> {
   if (!site) return NOT_FOUND;
   return socialMetadata(
     site.brand.name,
-    site.brand.description || `See ${site.brand.name}'s products in 3D and in your room with AR.`,
+    site.brand.site.intro.trim() || site.brand.description || `See ${site.brand.name}'s products in 3D and in your room with AR.`,
     site.brand.name,
     site.collections.flatMap((c) => c.products).find((p) => p.posterUrl)?.posterUrl,
   );

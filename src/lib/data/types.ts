@@ -1,3 +1,4 @@
+import type { BrandSiteConfig } from "@/lib/brand-site/schema";
 import type {
   AccountQuery,
   AdminAccount,
@@ -114,6 +115,8 @@ export interface BrandRepository {
   create(input: CreateBrandInput): Promise<Brand>;
   /** Changing the address changes every link of the brand (old links stop working). */
   update(id: string, input: UpdateBrandInput): Promise<Brand>;
+  /** Saves the brand's website settings. They are live as soon as they're saved. */
+  saveSite(id: string, site: BrandSiteConfig): Promise<Brand>;
   remove(id: string): Promise<void>;
   /** Is this address free (for `brandId`, when renaming)? Brand addresses are unique on the platform. */
   checkSlug(slug: string, brandId?: string): Promise<SlugStatus>;

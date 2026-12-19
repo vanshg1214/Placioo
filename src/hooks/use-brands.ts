@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { getBackend } from "@/lib/data";
+import type { BrandSiteConfig } from "@/lib/brand-site/schema";
 import type { CreateBrandInput, UpdateBrandInput } from "@/lib/schemas/brand";
 
 export const brandKeys = {
@@ -60,6 +61,15 @@ export function useUpdateBrand() {
   const invalidate = useInvalidateBrands();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateBrandInput }) => getBackend().brands.update(id, input),
+    onSuccess: invalidate,
+  });
+}
+
+/** Saves the brand's website settings; the website shows them straight away. */
+export function useSaveBrandSite() {
+  const invalidate = useInvalidateBrands();
+  return useMutation({
+    mutationFn: ({ id, site }: { id: string; site: BrandSiteConfig }) => getBackend().brands.saveSite(id, site),
     onSuccess: invalidate,
   });
 }

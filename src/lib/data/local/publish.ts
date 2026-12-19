@@ -1,4 +1,5 @@
 import { RESERVED_SLUGS, validateSiteSlug } from "@/lib/catalog/slug";
+import { parseBrandSiteConfig } from "@/lib/brand-site/schema";
 import { LOCAL_URL_PREFIX, findSharedProduct, withBrand, type ShareSnapshot } from "@/lib/catalog/snapshot";
 import { AppError } from "@/lib/errors";
 import { publishedPaths } from "@/lib/storage/paths";
@@ -205,9 +206,9 @@ export function createLocalPublish(blobs: BlobStore = getDefaultBlobStore()): Pu
     async getBrandSite(brandSlug) {
       const live = liveBrand(readDb(), brandSlug);
       if (!live) return null;
-      const { slug, name, description } = live.brand;
+      const { slug, name, description, site } = live.brand;
       return {
-        brand: { slug, name, description },
+        brand: { slug, name, description, site: parseBrandSiteConfig(site) },
         collections: await Promise.all(live.snapshots.map((snapshot) => resolveLocalSnapshotUrls(snapshot, blobs))),
       };
     },
