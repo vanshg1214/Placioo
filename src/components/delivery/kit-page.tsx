@@ -14,7 +14,15 @@ import { usePageOrigin } from "@/hooks/use-origin";
 import type { BrandKit, ShareSnapshot, SharedProduct } from "@/lib/catalog/snapshot";
 import { APP_NAME, PUBLIC_ROUTES } from "@/lib/constants";
 import { getBackend } from "@/lib/data";
-import { arButtonSnippet, arLinkSnippet, DEFAULT_MODEL_EMBED, modelIframeSnippet } from "@/lib/share/snippets";
+import {
+  arButtonSnippet,
+  arLinkSnippet,
+  collectionIframeSnippet,
+  collectionWidgetSnippet,
+  DEFAULT_COLLECTION_WIDGET,
+  DEFAULT_MODEL_EMBED,
+  modelIframeSnippet,
+} from "@/lib/share/snippets";
 import { cn } from "@/lib/utils";
 import { pluralize } from "@/lib/utils/format";
 
@@ -128,6 +136,22 @@ function CollectionSection({ collection, origin }: { collection: ShareSnapshot; 
           <ProductRow key={product.id} product={product} collection={collection} origin={origin} />
         ))}
       </ul>
+      {origin && (
+        <details className="group mt-3 rounded-xl border border-[#e4e4e7] bg-white">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-[#18181b]/20 [&::-webkit-details-marker]:hidden">
+            <span>Whole collection on your website (one paste)</span>
+            <ChevronDown className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+          </summary>
+          <div className="space-y-4 border-t border-[#f4f4f5] p-4">
+            <p className="text-sm text-[#52525b]">Shows every product above in a grid; visitors tap one to see it in 3D and in their room.</p>
+            <CopyCode label="Collection widget" code={collectionWidgetSnippet(origin, brand, collection.site.slug, DEFAULT_COLLECTION_WIDGET)} />
+            <CopyCode
+              label="For website builders that don't allow scripts"
+              code={collectionIframeSnippet(origin, brand, collection.site.slug, collection.site.name, DEFAULT_COLLECTION_WIDGET)}
+            />
+          </div>
+        </details>
+      )}
     </section>
   );
 }

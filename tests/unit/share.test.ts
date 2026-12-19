@@ -126,3 +126,25 @@ describe("embed codes", () => {
     expect(code).toContain("background:#ff0000");
   });
 });
+
+describe("collection widget code", () => {
+  it("puts only non-default options in the address", async () => {
+    const { embedCollectionUrl, DEFAULT_COLLECTION_WIDGET } = await import("@/lib/share/snippets");
+    expect(embedCollectionUrl(ORIGIN, "oak-co", "chairs", DEFAULT_COLLECTION_WIDGET)).toBe("https://placioo.app/embed/oak-co/collections/chairs");
+    expect(embedCollectionUrl(ORIGIN, "oak-co", "chairs", { columns: 4, showPrices: false, transparent: true })).toBe(
+      "https://placioo.app/embed/oak-co/collections/chairs?cols=4&price=0&bg=transparent",
+    );
+  });
+
+  it("is one element plus the script, or a plain iframe for sites without scripts", async () => {
+    const { collectionWidgetSnippet, collectionIframeSnippet } = await import("@/lib/share/snippets");
+    const widget = collectionWidgetSnippet(ORIGIN, "oak-co", "chairs", { columns: 2, showPrices: false, transparent: false });
+    expect(widget).toBe(
+      '<div data-placioo-collection="oak-co/chairs" data-columns="2" data-prices="false"></div>\n<script src="https://placioo.app/embed.js" async></script>',
+    );
+    const iframe = collectionIframeSnippet(ORIGIN, "oak-co", "chairs", 'Chairs "Classic" <b>', { columns: 3, showPrices: true, transparent: false });
+    expect(iframe).toContain('src="https://placioo.app/embed/oak-co/collections/chairs"');
+    expect(iframe).toContain('title="Chairs &quot;Classic&quot; &lt;b&gt; in 3D"');
+    expect(iframe).toContain("height:900px");
+  });
+});

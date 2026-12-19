@@ -2,7 +2,15 @@ import QRCode from "qrcode";
 
 import type { BrandSite, ShareSnapshot, SharedProduct } from "@/lib/catalog/snapshot";
 import { PUBLIC_ROUTES } from "@/lib/constants";
-import { arButtonSnippet, arLinkSnippet, DEFAULT_MODEL_EMBED, modelIframeSnippet } from "@/lib/share/snippets";
+import {
+  arButtonSnippet,
+  arLinkSnippet,
+  collectionIframeSnippet,
+  collectionWidgetSnippet,
+  DEFAULT_COLLECTION_WIDGET,
+  DEFAULT_MODEL_EMBED,
+  modelIframeSnippet,
+} from "@/lib/share/snippets";
 import { createZip, type ZipEntry } from "./zip";
 
 /**
@@ -82,7 +90,7 @@ function readme(site: BrandSite, origin: string, folder: string): string {
     "",
     "- links.csv: every product with its link, 3D viewer address and file names. Opens in Excel, Numbers or Google Sheets.",
     "- website-qr.png / .svg: QR code of your website, for print.",
-    "- One folder per collection, then one per product, with:",
+    "- One folder per collection, with collection-widget.txt (the whole collection on your website), then one per product, with:",
     "    model.glb      the 3D model. Works on Android, on the web and in most 3D tools.",
     "    model.usdz     the iPhone and iPad AR file (AR Quick Look). Missing if it couldn't be made.",
     "    poster.*       a picture of the product.",
@@ -115,6 +123,22 @@ export function planArPack(site: BrandSite, origin: string): { folder: string; i
     while (usedCollections.has(collectionDir)) collectionDir += "-2";
     usedCollections.add(collectionDir);
     const usedProducts = new Set<string>();
+    items.push({
+      path: `${folder}/${collectionDir}/collection-widget.txt`,
+      kind: "text",
+      text: [
+        `${collection.site.name}: the whole collection on your website`,
+        "",
+        "Paste this where the products should appear. It shows every product in a grid; visitors tap one to see it in 3D and in their room.",
+        "",
+        collectionWidgetSnippet(origin, brand, collection.site.slug, DEFAULT_COLLECTION_WIDGET),
+        "",
+        "For website builders that don't allow scripts (fixed height):",
+        "",
+        collectionIframeSnippet(origin, brand, collection.site.slug, collection.site.name, DEFAULT_COLLECTION_WIDGET),
+        "",
+      ].join("\n"),
+    });
 
     for (const product of collection.products) {
       let productDir = safeName(product.slug, "product");

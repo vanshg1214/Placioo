@@ -78,3 +78,42 @@ export function arLinkSnippet(origin: string, site: string, product: string, opt
     `font:600 15px/1.2 system-ui,sans-serif;text-decoration:none">${escapeAttr(options.label.trim() || "View in your room")}</a>`
   );
 }
+
+/* ---------------------------------------------------------------- collection widget */
+
+export interface CollectionWidgetOptions {
+  /** Products per row on wide screens (phones always show 2). */
+  columns: 2 | 3 | 4;
+  showPrices: boolean;
+  transparent: boolean;
+}
+
+export const DEFAULT_COLLECTION_WIDGET: CollectionWidgetOptions = { columns: 3, showPrices: true, transparent: false };
+
+/** The widget page an iframe loads, with its options in the address. */
+export function embedCollectionUrl(origin: string, site: string, collection: string, options: CollectionWidgetOptions): string {
+  const params = new URLSearchParams();
+  if (options.columns !== 3) params.set("cols", String(options.columns));
+  if (!options.showPrices) params.set("price", "0");
+  if (options.transparent) params.set("bg", "transparent");
+  const query = params.toString();
+  return `${origin}${PUBLIC_ROUTES.embedCollection(site, collection)}${query ? `?${query}` : ""}`;
+}
+
+/** The whole collection on another website. The script sizes it to fit its products, so it never scrolls inside. */
+export function collectionWidgetSnippet(origin: string, site: string, collection: string, options: CollectionWidgetOptions): string {
+  const attrs = [`data-placioo-collection="${escapeAttr(`${site}/${collection}`)}"`];
+  if (options.columns !== 3) attrs.push(`data-columns="${options.columns}"`);
+  if (!options.showPrices) attrs.push(`data-prices="false"`);
+  if (options.transparent) attrs.push(`data-background="transparent"`);
+  return `<div ${attrs.join(" ")}></div>\n${scriptTag(origin)}`;
+}
+
+/** Same widget as a plain iframe, for website builders that block scripts (fixed height; it scrolls inside). */
+export function collectionIframeSnippet(origin: string, site: string, collection: string, name: string, options: CollectionWidgetOptions, height = 900): string {
+  return (
+    `<iframe src="${escapeAttr(embedCollectionUrl(origin, site, collection, options))}" title="${escapeAttr(`${name} in 3D`)}"\n` +
+    `  style="width:100%;height:${clampHeight(height)}px;border:0" loading="lazy"\n` +
+    `  allow="xr-spatial-tracking; fullscreen" allowfullscreen></iframe>`
+  );
+}

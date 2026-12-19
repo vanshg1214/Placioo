@@ -54,6 +54,8 @@ export const PUBLIC_ROUTES = {
   product: (brand: string, product: string) => `/p/${brand}/${product}`,
   /** Bare 3D viewer for an iframe on another website. */
   embedModel: (brand: string, product: string) => `/embed/${brand}/${product}`,
+  /** A whole collection as a widget, for an <iframe> on another website. */
+  embedCollection: (brand: string, collection: string) => `/embed/${brand}/collections/${collection}`,
   /** Data an embedded AR button needs (CORS-enabled). */
   shareData: (brand: string, product: string) => `/api/share/${brand}/${product}`,
   /** The embed script clients paste onto their website. */

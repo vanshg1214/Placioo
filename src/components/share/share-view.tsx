@@ -27,6 +27,7 @@ import { formatRelativeTime } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 import type { Brand, Product } from "@/types/domain";
 import { CatalogueSection } from "./catalogue-section";
+import { CollectionWidgetCard } from "./collection-widget-card";
 import { useCopied } from "./copy-field";
 import { ShareProductDialog } from "./share-product-dialog";
 
@@ -118,6 +119,8 @@ function ShareContent({
         brandSlug={isLive ? brand.slug : null}
         onShare={setDialog}
       />
+
+      {liveSnapshot && liveSnapshot.products.length > 0 && <CollectionWidgetCard live={liveSnapshot} />}
 
       {liveSnapshot ? (
         <CatalogueSection

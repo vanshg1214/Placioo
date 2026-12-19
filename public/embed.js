@@ -6,6 +6,10 @@
  *   3D viewer:  <div data-placioo-model="address/product" data-height="480"></div>
  *               options: data-ar="false"  data-rotate="true"  data-background="transparent"
  *
+ *   Collection: <div data-placioo-collection="address/collection"></div>
+ *               options: data-columns="2|3|4"  data-prices="false"  data-background="transparent"
+ *               (grows to fit its products; each product opens in 3D with its AR button)
+ *
  *   AR button:  <div data-placioo-ar="address/product"></div>
  *               options: data-label="View in your room"  data-color="#18181b"
  *                        data-text-color="#ffffff"  data-shape="pill|rounded|square"
@@ -88,6 +92,46 @@
       "display:block;width:100%;border:0;background:transparent;height:" +
       (height ? (/^\d+$/.test(height) ? height + "px" : height) : el.clientHeight > 0 ? el.clientHeight + "px" : "480px");
     el.replaceChildren(frame);
+  }
+
+  /* ---------------------------------------------------------------- collection widget */
+
+  var frames = []; // collection iframes, to match their size messages
+
+  function mountCollection(el) {
+    var r = ref(el.getAttribute("data-placioo-collection"));
+    if (!r) return warn(el, "data-placioo-collection should look like \"address/collection\"");
+    var params = [];
+    var cols = el.getAttribute("data-columns");
+    if (cols === "2" || cols === "4") params.push("cols=" + cols);
+    if (el.getAttribute("data-prices") === "false") params.push("price=0");
+    if (el.getAttribute("data-background") === "transparent") params.push("bg=transparent");
+
+    var frame = document.createElement("iframe");
+    frame.src = ORIGIN + "/embed/" + encodeURIComponent(r.site) + "/collections/" + encodeURIComponent(r.product) + (params.length ? "?" + params.join("&") : "");
+    frame.title = el.getAttribute("data-title") || "Products in 3D";
+    frame.loading = "lazy";
+    frame.allow = "xr-spatial-tracking; fullscreen";
+    frame.setAttribute("allowfullscreen", "");
+    frame.setAttribute("scrolling", "no");
+    frame.style.cssText = "display:block;width:100%;border:0;background:transparent;overflow:hidden;height:600px";
+    frames.push(frame);
+    el.replaceChildren(frame);
+  }
+
+  function onMessage(event) {
+    if (event.origin !== ORIGIN || !event.data || typeof event.data.type !== "string") return;
+    for (var i = 0; i < frames.length; i++) {
+      var frame = frames[i];
+      if (frame.contentWindow !== event.source) continue;
+      if (event.data.type === "placioo:resize" && typeof event.data.height === "number") {
+        frame.style.height = Math.max(120, Math.min(20000, Math.round(event.data.height))) + "px";
+      } else if (event.data.type === "placioo:focus") {
+        var top = frame.getBoundingClientRect().top;
+        if (top < 0 || top > window.innerHeight * 0.6) frame.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      return;
+    }
   }
 
   /* ---------------------------------------------------------------- AR button */
@@ -229,15 +273,17 @@
 
   function scan(scope) {
     var root = scope || document;
-    root.querySelectorAll("[data-placioo-model],[data-placioo-ar]").forEach(function (el) {
+    root.querySelectorAll("[data-placioo-model],[data-placioo-ar],[data-placioo-collection]").forEach(function (el) {
       if (el.dataset[DONE]) return;
       el.dataset[DONE] = "1";
       if (el.hasAttribute("data-placioo-model")) mountModel(el);
+      else if (el.hasAttribute("data-placioo-collection")) mountCollection(el);
       else mountButton(el);
     });
   }
 
   window.Placioo = { version: "1", scan: function () { scan(); } };
+  window.addEventListener("message", onMessage);
 
   function boot() {
     scan();

@@ -107,6 +107,7 @@ describe("the AR files pack", () => {
     expect(paths).toContain("taps/kitchen-tap/poster.webp");
     expect(paths).toContain("taps/kitchen-tap/qr-code.png");
     expect(paths).toContain("taps/kitchen-tap/website-code.txt");
+    expect(paths).toContain("taps/collection-widget.txt");
     expect(paths).not.toContain("taps/basin-mixer/model.usdz"); // no iPhone file was made for it
     expect(paths.some((p) => p.startsWith("bathroom/rain-shower/poster"))).toBe(false); // no picture
   });
