@@ -73,6 +73,8 @@ export interface BrandKit {
   site: BrandSite;
   /** The agency's company name, when it set one. */
   preparedBy: string | null;
+  /** The brand's own domain for its website, when it has one. */
+  domain: string | null;
 }
 
 export interface SnapshotInput {
@@ -308,5 +310,6 @@ export function parseBrandKit(input: unknown): BrandKit | null {
   const site = parseBrandSite(input);
   if (!site) return null;
   const preparedBy = str(obj(input).preparedBy).trim().slice(0, 100);
-  return { site, preparedBy: preparedBy || null };
+  const domain = str(obj(obj(input).brand).domain).trim().toLowerCase();
+  return { site, preparedBy: preparedBy || null, domain: /^[a-z0-9.-]{4,253}$/.test(domain) ? domain : null };
 }

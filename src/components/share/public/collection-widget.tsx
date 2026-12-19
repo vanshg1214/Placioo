@@ -12,6 +12,7 @@ import { PublicArButton } from "./public-ar-button";
 import { PublicLoading } from "./public-states";
 import { formatPrice, publicThemeStyle } from "./public-theme";
 import { useSharedViewer } from "./shared-viewer";
+import { useProductTracking } from "./use-product-tracking";
 import { usePublicData } from "./use-public-snapshot";
 
 /* eslint-disable @next/next/no-img-element -- public files of any size, from storage */
@@ -138,6 +139,7 @@ function Detail({
   onBack: () => void;
 }) {
   const { viewer, element, canActivate } = useSharedViewer(product, { className: "size-full bg-transparent" });
+  const onArStart = useProductTracking(snapshot.site.brand.slug, product.slug, "widget", element);
   const price = options.showPrices ? formatPrice(product.price, product.currency) : null;
   const pageUrl = `${window.location.origin}${PUBLIC_ROUTES.product(snapshot.site.brand.slug, product.slug)}`;
   const back = useRef<HTMLButtonElement>(null);
@@ -161,7 +163,7 @@ function Detail({
           <h2 className="text-xl font-semibold tracking-[-0.015em] @2xl:text-2xl">{product.name}</h2>
           {price && <p className="mt-1 font-medium opacity-80">{price}</p>}
           {product.description && <p className="mt-3 text-[0.9375rem] leading-relaxed opacity-70">{product.description}</p>}
-          <PublicArButton product={product} label={snapshot.site.arLabel} viewer={element} canActivate={canActivate} pageUrl={pageUrl} className="mt-5 w-full max-w-xs" />
+          <PublicArButton product={product} label={snapshot.site.arLabel} viewer={element} canActivate={canActivate} pageUrl={pageUrl} onStart={onArStart} className="mt-5 w-full max-w-xs" />
         </div>
       </div>
     </div>

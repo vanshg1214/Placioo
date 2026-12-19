@@ -16,6 +16,7 @@ const TABS: readonly TabDefinition[] = [
   { label: "Collections", segment: "" },
   { label: "Website", segment: "website" },
   { label: "Share", segment: "share" },
+  { label: "Analytics", segment: "analytics" },
   { label: "Settings", segment: "settings" },
 ];
 

@@ -71,6 +71,26 @@
     return cache[key];
   }
 
+  /* ---------------------------------------------------------------- counting */
+
+  // Daily totals only (see /api/track): once per tab session per product and kind, no cookies.
+  function count(r, kind) {
+    var key = "placioo.counted." + kind + ".button." + r.site + "/" + r.product.toLowerCase();
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch (e) {
+      /* storage blocked: count anyway */
+    }
+    var body = JSON.stringify({ brand: r.site, product: r.product.toLowerCase(), kind: kind, source: "button" });
+    try {
+      if (navigator.sendBeacon && navigator.sendBeacon(ORIGIN + "/api/track", new Blob([body], { type: "text/plain" }))) return;
+    } catch (e) {
+      /* fall through */
+    }
+    if (window.fetch) fetch(ORIGIN + "/api/track", { method: "POST", body: body, keepalive: true, credentials: "omit" }).catch(function () {});
+  }
+
   /* ---------------------------------------------------------------- 3D viewer */
 
   function mountModel(el) {
@@ -182,8 +202,9 @@
           warn(el, "\"" + r.site + "/" + r.product + "\" isn't shared, or sharing was stopped");
         } else if (data.ar === null && data.mode !== "local") {
           host.hidden = true; // the owner turned AR off for this product
-        } else if (!el.getAttribute("data-label") && data.label) {
-          text.textContent = data.label;
+        } else {
+          if (!el.getAttribute("data-label") && data.label) text.textContent = data.label;
+          if (data.mode !== "local") count(r, "view");
         }
       },
       function () {
@@ -212,12 +233,14 @@
     if (IN_APP.test(navigator.userAgent)) return openPage(data, r);
 
     if (device === "android") {
+      count(r, "ar");
       window.location.href = data.ar.androidUrl;
       return;
     }
     var link = document.createElement("a");
     if (data.ar.iosUrl && link.relList && link.relList.supports && link.relList.supports("ar")) {
       // AR Quick Look opens from a rel="ar" link that wraps an image.
+      count(r, "ar");
       link.rel = "ar";
       link.href = data.ar.iosUrl;
       link.appendChild(document.createElement("img"));

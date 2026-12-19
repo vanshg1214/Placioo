@@ -26,6 +26,7 @@ import {
 } from "@/lib/share/snippets";
 import { cn } from "@/lib/utils";
 import { QrSheet } from "./qr-sheet";
+import { qrTargetUrl } from "@/lib/share/qr-target";
 import { pluralize } from "@/lib/utils/format";
 
 /* eslint-disable @next/next/no-img-element -- public files and generated QR codes */
@@ -111,6 +112,14 @@ function KitView({ kit, token }: { kit: BrandKit; token: string }) {
               <QrCode /> QR code
             </Button>
           </div>
+          {kit.domain && (
+            <p className="mt-3 text-sm text-[#52525b]">
+              Also on your own domain:{" "}
+              <a href={`https://${kit.domain}`} target="_blank" rel="noreferrer" className="font-medium text-[#18181b] underline underline-offset-2">
+                {kit.domain}
+              </a>
+            </p>
+          )}
         </section>
 
         {collections.map((collection) => (
@@ -199,7 +208,7 @@ function ProductRow({ product, collection, origin }: { product: SharedProduct; c
           <Button variant="outline" size="sm" nativeButton={false} render={<a href={pageUrl || undefined} target="_blank" rel="noreferrer" />}>
             <ExternalLink /> Open
           </Button>
-          <Button variant="outline" size="sm" onClick={() => void saveQr(pageUrl, `${product.slug}-qr.png`)} disabled={!pageUrl}>
+          <Button variant="outline" size="sm" onClick={() => void saveQr(qrTargetUrl(pageUrl), `${product.slug}-qr.png`)} disabled={!pageUrl}>
             <QrCode /> QR code
           </Button>
           <Button variant="outline" size="sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>

@@ -6,6 +6,7 @@ import { PublicArButton } from "./public-ar-button";
 import { PublicLoading, PublicNotFound } from "./public-states";
 import { formatPrice, publicThemeStyle } from "./public-theme";
 import { useSharedViewer } from "./shared-viewer";
+import { useProductTracking } from "./use-product-tracking";
 import { getBackend } from "@/lib/data";
 import { usePublicData } from "./use-public-snapshot";
 
@@ -18,23 +19,37 @@ export function PublicProductPage({
   productSlug,
   initial,
   arIntent,
+  source,
 }: {
   brand: string;
   productSlug: string;
   initial: ShareSnapshot | null | undefined;
   /** Arrived from a QR code or an AR button elsewhere. */
   arIntent: boolean;
+  /** How the visitor got here, for analytics. */
+  source: "link" | "qr";
 }) {
   const snapshot = usePublicData(["product", brand, productSlug], initial, () => getBackend().publish.getBrandProduct(brand, productSlug));
   if (snapshot === undefined) return <PublicLoading />;
   const product = snapshot && findSharedProduct(snapshot, productSlug);
   if (!snapshot || !product) return <PublicNotFound local={initial === undefined} />;
-  return <ProductView snapshot={snapshot} productSlug={productSlug} arIntent={arIntent} />;
+  return <ProductView snapshot={snapshot} productSlug={productSlug} arIntent={arIntent} source={source} />;
 }
 
-function ProductView({ snapshot, productSlug, arIntent }: { snapshot: ShareSnapshot; productSlug: string; arIntent: boolean }) {
+function ProductView({
+  snapshot,
+  productSlug,
+  arIntent,
+  source,
+}: {
+  snapshot: ShareSnapshot;
+  productSlug: string;
+  arIntent: boolean;
+  source: "link" | "qr";
+}) {
   const product = findSharedProduct(snapshot, productSlug)!;
   const { viewer, element, canActivate } = useSharedViewer(product, { className: "size-full bg-transparent" });
+  const onArStart = useProductTracking(snapshot.site.brand.slug, product.slug, source, element);
   const price = snapshot.catalogue?.showPrice === false ? null : formatPrice(product.price, product.currency);
   const pageUrl = typeof window === "undefined" ? "" : `${window.location.origin}${PUBLIC_ROUTES.product(snapshot.site.brand.slug, product.slug)}`;
 
@@ -75,6 +90,7 @@ function ProductView({ snapshot, productSlug, arIntent }: { snapshot: ShareSnaps
             canActivate={canActivate}
             pageUrl={pageUrl}
             highlight={arIntent}
+            onStart={onArStart}
             className="mt-7 max-w-sm"
           />
           {product.ar && (

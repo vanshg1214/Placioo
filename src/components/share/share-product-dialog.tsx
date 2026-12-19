@@ -25,6 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ColorField } from "./controls";
 import { CopyCode, CopyLink } from "./copy-field";
+import { qrTargetUrl } from "@/lib/share/qr-target";
 import { TurntableTab } from "./turntable-tab";
 
 /* eslint-disable @next/next/no-img-element -- generated data: URLs need no optimisation */
@@ -126,7 +127,7 @@ function DevNotice({ localMode }: { localMode: boolean }) {
 
 function LinkTab({ origin, site, product }: { origin: string; site: string; product: SharedProduct }) {
   const url = `${origin}${PUBLIC_ROUTES.product(site, product.slug)}`;
-  const qrTarget = `${url}?ar=1`;
+  const qrTarget = qrTargetUrl(url);
   const [preview, setPreview] = useState<string | null>(null);
 
   useEffect(() => {

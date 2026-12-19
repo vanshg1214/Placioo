@@ -1,6 +1,7 @@
 import { parseBrandSiteConfig, type BrandSiteConfig } from "@/lib/brand-site/schema";
 import { newKitToken } from "@/lib/delivery/kit-token";
 import { RESERVED_SLUGS, validateSiteSlug } from "@/lib/catalog/slug";
+import { appHost, normalizeDomain } from "@/lib/domains";
 import { AppError } from "@/lib/errors";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { toAppError } from "@/lib/supabase/errors";
@@ -15,11 +16,12 @@ interface BrandRow {
   description: string;
   site_config: unknown;
   kit_token: string | null;
+  custom_domain: string | null;
   created_at: string;
   updated_at: string;
 }
 
-const COLUMNS = "id,user_id,name,slug,description,site_config,kit_token,created_at,updated_at";
+const COLUMNS = "id,user_id,name,slug,description,site_config,kit_token,custom_domain,created_at,updated_at";
 
 const toBrand = (row: BrandRow): Brand => ({
   id: row.id,
@@ -29,6 +31,7 @@ const toBrand = (row: BrandRow): Brand => ({
   description: row.description,
   site: parseBrandSiteConfig(row.site_config),
   kitToken: row.kit_token,
+  customDomain: row.custom_domain,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -113,6 +116,21 @@ export function createSupabaseBrands(): BrandRepository {
       }
       const { data, error } = await supabase.from("brands").update({ kit_token: kitToken }).eq("id", id).select(COLUMNS).single<BrandRow>();
       if (error) throw toAppError(error);
+      return toBrand(data);
+    },
+
+    async setDomain(id, input) {
+      let domain: string | null = null;
+      if (input !== null) {
+        const result = normalizeDomain(input, appHost());
+        if ("error" in result) throw new AppError("invalid_input", result.error);
+        domain = result.domain;
+      }
+      const { data, error } = await supabase.from("brands").update({ custom_domain: domain }).eq("id", id).select(COLUMNS).single<BrandRow>();
+      if (error) {
+        if (error.code === "23505") throw new AppError("conflict", "That domain is already connected to another brand.", { cause: error });
+        throw toAppError(error);
+      }
       return toBrand(data);
     },
 

@@ -1,5 +1,7 @@
 import QRCode from "qrcode";
 
+import { qrTargetUrl } from "@/lib/share/qr-target";
+
 import type { BrandSite, ShareSnapshot, SharedProduct } from "@/lib/catalog/snapshot";
 import { PUBLIC_ROUTES } from "@/lib/constants";
 import {
@@ -151,8 +153,8 @@ export function planArPack(site: BrandSite, origin: string): { folder: string; i
       items.push({ path: `${dir}/model.glb`, kind: "file", url: product.model.url, label: `${product.name}: 3D model` });
       if (product.usdzUrl) items.push({ path: `${dir}/model.usdz`, kind: "file", url: product.usdzUrl, label: `${product.name}: iPhone AR file` });
       if (product.posterUrl) items.push({ path: `${dir}/${poster}`, kind: "file", url: product.posterUrl, label: `${product.name}: picture` });
-      items.push({ path: `${dir}/qr-code.png`, kind: "qr-png", url: page });
-      items.push({ path: `${dir}/qr-code.svg`, kind: "qr-svg", url: page });
+      items.push({ path: `${dir}/qr-code.png`, kind: "qr-png", url: qrTargetUrl(page) });
+      items.push({ path: `${dir}/qr-code.svg`, kind: "qr-svg", url: qrTargetUrl(page) });
       items.push({ path: `${dir}/website-code.txt`, kind: "text", text: websiteCodeText(origin, brand, product, collection.site.arLabel) });
 
       rows.push([

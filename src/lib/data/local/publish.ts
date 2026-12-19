@@ -223,7 +223,7 @@ export function createLocalPublish(blobs: BlobStore = getDefaultBlobStore()): Pu
       const site = await brandSite(brand.slug);
       if (!site) return null;
       const owner = db.users.find((u) => u.id === brand.userId);
-      return { site, preparedBy: owner?.companyName?.trim() || null };
+      return { site, preparedBy: owner?.companyName?.trim() || null, domain: brand.customDomain ?? null };
     },
 
     getBrandSite: brandSite,

@@ -1,6 +1,7 @@
 import { createDefaultBrandSite, parseBrandSiteConfig } from "@/lib/brand-site/schema";
 import { newKitToken } from "@/lib/delivery/kit-token";
 import { RESERVED_SLUGS, validateSiteSlug } from "@/lib/catalog/slug";
+import { appHost, normalizeDomain } from "@/lib/domains";
 import { AppError } from "@/lib/errors";
 import type { Brand } from "@/types/domain";
 import type { BrandRepository, SlugStatus } from "../types";
@@ -20,7 +21,12 @@ function requireFreeSlug(db: LocalDatabase, slug: string, brandId?: string): voi
 }
 
 /** A copy for callers; brands saved before websites existed get the default website. */
-const toBrand = (brand: Brand): Brand => ({ ...brand, site: parseBrandSiteConfig(brand.site), kitToken: brand.kitToken ?? null });
+const toBrand = (brand: Brand): Brand => ({
+  ...brand,
+  site: parseBrandSiteConfig(brand.site),
+  kitToken: brand.kitToken ?? null,
+  customDomain: brand.customDomain ?? null,
+});
 
 export function createLocalBrands(): BrandRepository {
   return {
@@ -40,7 +46,7 @@ export function createLocalBrands(): BrandRepository {
         const userId = requireUserId(db);
         requireFreeSlug(db, slug);
         const now = new Date().toISOString();
-        const brand: Brand = { id: newId(), userId, name, slug, description, site: createDefaultBrandSite(), kitToken: null, createdAt: now, updatedAt: now };
+        const brand: Brand = { id: newId(), userId, name, slug, description, site: createDefaultBrandSite(), kitToken: null, customDomain: null, createdAt: now, updatedAt: now };
         db.brands.push(brand);
         return toBrand(brand);
       });
@@ -74,6 +80,23 @@ export function createLocalBrands(): BrandRepository {
         const brand = findOwnedBrand(db, id);
         if (action === "remove") brand.kitToken = null;
         else if (action === "replace" || !brand.kitToken) brand.kitToken = newKitToken();
+        brand.updatedAt = new Date().toISOString();
+        return toBrand(brand);
+      });
+    },
+
+    async setDomain(id, input) {
+      return updateDb((db) => {
+        const brand = findOwnedBrand(db, id);
+        if (input === null) brand.customDomain = null;
+        else {
+          const result = normalizeDomain(input, appHost());
+          if ("error" in result) throw new AppError("invalid_input", result.error);
+          if (db.brands.some((b) => b.id !== id && b.customDomain === result.domain)) {
+            throw new AppError("conflict", "That domain is already connected to another brand.");
+          }
+          brand.customDomain = result.domain;
+        }
         brand.updatedAt = new Date().toISOString();
         return toBrand(brand);
       });

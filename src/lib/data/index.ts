@@ -1,6 +1,7 @@
 import { env } from "@/lib/env";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { createLocalAdmin } from "./local/admin";
+import { createLocalAnalytics } from "./local/analytics";
 import { createLocalAppearances, createLocalLookPresets } from "./local/appearance";
 import { createLocalAr } from "./local/ar";
 import { createLocalAuth } from "./local/auth";
@@ -11,6 +12,7 @@ import { createLocalCategories } from "./local/categories";
 import { createLocalProducts } from "./local/products";
 import { createLocalProjects } from "./local/projects";
 import { createSupabaseAdmin } from "./supabase/admin";
+import { createSupabaseAnalytics } from "./supabase/analytics";
 import { createSupabaseAppearances, createSupabaseLookPresets } from "./supabase/appearance";
 import { createSupabaseAr } from "./supabase/ar";
 import { createSupabaseAuth } from "./supabase/auth";
@@ -39,6 +41,7 @@ function createSupabaseBackend(): DataBackend {
     ar: createSupabaseAr(storage),
     catalog: createSupabaseCatalog(),
     publish: createSupabasePublish(storage),
+    analytics: createSupabaseAnalytics(),
     admin: createSupabaseAdmin(),
   };
 }
@@ -56,6 +59,7 @@ function createLocalBackend(): DataBackend {
     ar: createLocalAr(),
     catalog: createLocalCatalog(),
     publish: createLocalPublish(),
+    analytics: createLocalAnalytics(),
     admin: createLocalAdmin(),
   };
 }

@@ -38,6 +38,8 @@ export interface Brand {
   site: BrandSiteConfig;
   /** Private code of the client delivery page (/kit/<code>); null while the page is off. */
   kitToken: string | null;
+  /** The brand's own domain for its website (such as ar.example.com), or null. */
+  customDomain: string | null;
   createdAt: string;
   updatedAt: string;
 }

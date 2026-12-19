@@ -462,3 +462,52 @@ describe("local editor config used for the public look", () => {
     expect(viewer.environmentUrl).toMatch(/venice_sunset_1k\.hdr$/);
   });
 });
+
+describe("product analytics (local mode)", () => {
+  it("counts only live products, per day and source, and only the owner can read them", async () => {
+    const { createLocalAnalytics } = await import("@/lib/data/local/analytics");
+    const { todayUtc } = await import("@/lib/analytics/events");
+    const { auth, backend, brand, chair, publish } = await setup();
+    const analytics = createLocalAnalytics(backend.publish);
+    const snapshot = await publish().then(() => liveCollection(backend));
+    const chairSlug = snapshot!.products.find((p) => p.id === chair.id)!.slug;
+
+    await analytics.record({ brand: "oak-co", product: chairSlug, kind: "view", source: "qr" });
+    await analytics.record({ brand: "oak-co", product: chairSlug, kind: "view", source: "qr" });
+    await analytics.record({ brand: "oak-co", product: chairSlug, kind: "ar", source: "qr" });
+    await analytics.record({ brand: "oak-co", product: chairSlug, kind: "interact", source: "embed" });
+    await analytics.record({ brand: "oak-co", product: "secret-draft", kind: "view", source: "link" }); // not live
+    await analytics.record({ brand: "nobody", product: chairSlug, kind: "view", source: "link" }); // unknown brand
+    await analytics.record({ brand: "oak-co", product: chairSlug, kind: "hack", source: "link" } as never); // malformed
+
+    const rows = await analytics.brandStats(brand.id, todayUtc());
+    expect(rows.toSorted((a, b) => a.source.localeCompare(b.source))).toEqual([
+      { productId: chair.id, productSlug: chairSlug, day: todayUtc(), source: "embed", views: 0, interactions: 1, arStarts: 0 },
+      { productId: chair.id, productSlug: chairSlug, day: todayUtc(), source: "qr", views: 2, interactions: 0, arStarts: 1 },
+    ]);
+
+    await auth.signOut();
+    await auth.signUp({ fullName: "Sam Lee", email: "sam@example.com", password: "passw0rd!" });
+    expect((await analytics.brandStats(brand.id, todayUtc()).catch((e) => e)).code).toBe("not_found");
+  });
+});
+
+describe("custom domains (local mode)", () => {
+  it("are cleaned, unique to one brand, and can be removed", async () => {
+    const { auth, backend, brand } = await setup();
+    const saved = await backend.brands.setDomain(brand.id, "  https://AR.OakAndCo.com/shop  ");
+    expect(saved.customDomain).toBe("ar.oakandco.com");
+    expect((await backend.brands.setDomain(brand.id, "not a domain").catch((e) => e)).code).toBe("invalid_input");
+    expect((await backend.brands.setDomain(brand.id, "oak.vercel.app").catch((e) => e)).code).toBe("invalid_input");
+
+    const other = await backend.brands.create({ name: "Other", slug: "other-brand", description: "" });
+    expect((await backend.brands.setDomain(other.id, "ar.oakandco.com").catch((e) => e)).code).toBe("conflict");
+
+    expect((await backend.brands.setDomain(brand.id, null)).customDomain).toBeNull();
+    expect((await backend.brands.setDomain(other.id, "ar.oakandco.com")).customDomain).toBe("ar.oakandco.com");
+
+    await auth.signOut();
+    await auth.signUp({ fullName: "Sam Lee", email: "sam@example.com", password: "passw0rd!" });
+    expect((await backend.brands.setDomain(brand.id, "x.example.com").catch((e) => e)).code).toBe("not_found");
+  });
+});

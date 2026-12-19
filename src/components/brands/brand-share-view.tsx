@@ -61,6 +61,15 @@ export function BrandShareView({ brandId }: { brandId: string }) {
                 <ExternalLink /> Open
               </Button>
             </div>
+            {brand.data.customDomain && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Also on {brand.data.name}&rsquo;s own domain:{" "}
+                <a href={`https://${brand.data.customDomain}`} target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2">
+                  {brand.data.customDomain}
+                </a>{" "}
+                (set up in Settings)
+              </p>
+            )}
           </>
         ) : (
           <p className="mt-1 text-sm text-muted-foreground">

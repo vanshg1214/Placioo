@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { formatPrice } from "@/components/share/public/public-theme";
 import type { BrandSite } from "@/lib/catalog/snapshot";
 import { productPageUrl } from "@/lib/delivery/pack";
+import { qrTargetUrl } from "@/lib/share/qr-target";
 import { paginate, SHEET_LAYOUTS, sheetItems, type SheetItem, type SheetLayout } from "@/lib/delivery/qr-sheet";
 import { usePageOrigin } from "@/hooks/use-origin";
 import { cn } from "@/lib/utils";
@@ -39,7 +40,7 @@ export function QrSheet({ site, back }: { site: BrandSite; back: { href: string;
     queryFn: async () => {
       const entries = await Promise.all(
         sheetItems(site, null).map(async ({ product }) => {
-          const svg = await QRCode.toString(productPageUrl(origin, brand, product), {
+          const svg = await QRCode.toString(qrTargetUrl(productPageUrl(origin, brand, product)), {
             type: "svg",
             margin: 0,
             errorCorrectionLevel: "M",

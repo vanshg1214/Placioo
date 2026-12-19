@@ -22,6 +22,7 @@ import { ROUTES } from "@/lib/constants";
 import { getErrorMessage } from "@/lib/errors";
 import { pluralize } from "@/lib/utils/format";
 import { BrandDetailsForm } from "./brand-details-form";
+import { CustomDomain } from "./custom-domain";
 
 export function BrandSettings({ brandId }: { brandId: string }) {
   const { data: brand } = useBrand(brandId);
@@ -59,6 +60,8 @@ export function BrandSettings({ brandId }: { brandId: string }) {
           }}
         />
       </section>
+
+      <CustomDomain brand={brand} />
 
       <section aria-labelledby="brand-danger-heading" className="rounded-2xl border border-destructive/25 bg-destructive/[0.03] p-6">
         <h2 id="brand-danger-heading" className="text-base font-semibold text-destructive">

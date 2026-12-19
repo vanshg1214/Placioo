@@ -15,5 +15,13 @@ export async function generateMetadata({ params }: PageProps<"/p/[site]/[product
 export default async function SharedProductRoute({ params, searchParams }: PageProps<"/p/[site]/[product]">) {
   const [{ site, product }, query] = await Promise.all([params, searchParams]);
   const initial = await getProductSnapshot(site, product);
-  return <PublicProductPage brand={site.toLowerCase()} productSlug={product.toLowerCase()} initial={initial} arIntent={query.ar === "1"} />;
+  return (
+    <PublicProductPage
+      brand={site.toLowerCase()}
+      productSlug={product.toLowerCase()}
+      initial={initial}
+      arIntent={query.ar === "1"}
+      source={query.src === "qr" ? "qr" : "link"}
+    />
+  );
 }

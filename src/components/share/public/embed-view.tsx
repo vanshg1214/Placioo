@@ -10,6 +10,7 @@ import { findSharedProduct, type ShareSnapshot } from "@/lib/catalog/snapshot";
 import { PublicLoading } from "./public-states";
 import { publicThemeStyle } from "./public-theme";
 import { useSharedViewer } from "./shared-viewer";
+import { useProductTracking } from "./use-product-tracking";
 import { getBackend } from "@/lib/data";
 import { usePublicData } from "./use-public-snapshot";
 
@@ -50,12 +51,14 @@ function EmbedFrame({ snapshot, productSlug, options }: { snapshot: ShareSnapsho
   const product = findSharedProduct(snapshot, productSlug)!;
   const device = useDevice();
   const [qr, setQr] = useState(false);
-  const { viewer } = useSharedViewer(product, { className: "size-full bg-transparent", autoRotate: options.rotate });
+  const { viewer, element } = useSharedViewer(product, { className: "size-full bg-transparent", autoRotate: options.rotate });
+  const onArStart = useProductTracking(snapshot.site.brand.slug, product.slug, "embed", element);
   const data = typeof window === "undefined" ? null : toShareData(snapshot, product, window.location.origin);
 
   function startAr() {
     if (!device || !data) return;
     if (startNativeAr(data, device.platform) === "qr") setQr(true);
+    else onArStart();
   }
 
   return (

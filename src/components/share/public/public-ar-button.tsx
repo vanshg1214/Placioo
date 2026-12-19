@@ -9,6 +9,7 @@ import { useDevice } from "@/hooks/use-device";
 import { describeArSupport } from "@/lib/ar/device";
 import type { SharedProduct } from "@/lib/catalog/snapshot";
 import { cn } from "@/lib/utils";
+import { qrTargetUrl } from "@/lib/share/qr-target";
 
 /* eslint-disable @next/next/no-img-element -- a generated data: URL needs no optimisation */
 
@@ -27,6 +28,7 @@ export function PublicArButton({
   pageUrl,
   highlight,
   className,
+  onStart,
 }: {
   product: SharedProduct;
   label: string;
@@ -38,6 +40,8 @@ export function PublicArButton({
   /** Draw attention to it (the visitor arrived from a QR code or an AR button elsewhere). */
   highlight?: boolean;
   className?: string;
+  /** Called when AR actually starts on this device. */
+  onStart?: () => void;
 }) {
   const device = useDevice();
   const [panel, setPanel] = useState<"qr" | "help" | null>(null);
@@ -49,6 +53,7 @@ export function PublicArButton({
     if (!support) return;
     if (support.state === "scan") return setPanel("qr");
     if (support.state === "ready" && canActivate && viewer?.activateAR) {
+      onStart?.();
       void viewer.activateAR();
       return;
     }
@@ -107,9 +112,7 @@ function Qr({ url }: { url: string }) {
   const [image, setImage] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    const target = new URL(url);
-    target.searchParams.set("ar", "1");
-    QRCode.toDataURL(target.toString(), { margin: 1, width: 220, color: { dark: "#0a0a0b", light: "#ffffff" } })
+    QRCode.toDataURL(qrTargetUrl(url), { margin: 1, width: 220, color: { dark: "#0a0a0b", light: "#ffffff" } })
       .then((data) => !cancelled && setImage(data))
       .catch(() => undefined);
     return () => {

@@ -1,3 +1,4 @@
+import type { ProductStatRow, TrackEvent } from "@/lib/analytics/events";
 import type { BrandSiteConfig } from "@/lib/brand-site/schema";
 import type {
   AccountQuery,
@@ -122,6 +123,11 @@ export interface BrandRepository {
    * stops working) or remove it (the page goes offline).
    */
   setKitLink(id: string, action: "create" | "replace" | "remove"): Promise<Brand>;
+  /**
+   * Connects the brand's website to its own domain (null disconnects it). The
+   * domain is cleaned and checked; one domain belongs to one brand.
+   */
+  setDomain(id: string, domain: string | null): Promise<Brand>;
   remove(id: string): Promise<void>;
   /** Is this address free (for `brandId`, when renaming)? Brand addresses are unique on the platform. */
   checkSlug(slug: string, brandId?: string): Promise<SlugStatus>;
@@ -325,6 +331,17 @@ export interface PublishRepository {
   getBrandKit(token: string): Promise<BrandKit | null>;
 }
 
+/**
+ * Product analytics: daily totals per product and source, nothing about
+ * individual visitors.
+ */
+export interface AnalyticsRepository {
+  /** Counts one event for a live product; anything else is ignored. Never throws for bad input. */
+  record(event: TrackEvent): Promise<void>;
+  /** The signed-in owner's daily totals for one brand, from `fromDay` (YYYY-MM-DD, UTC) onwards. */
+  brandStats(brandId: string, fromDay: string): Promise<ProductStatRow[]>;
+}
+
 export interface DataBackend {
   readonly kind: "supabase" | "local";
   readonly auth: AuthService;
@@ -337,5 +354,6 @@ export interface DataBackend {
   readonly ar: ArRepository;
   readonly catalog: CatalogRepository;
   readonly publish: PublishRepository;
+  readonly analytics: AnalyticsRepository;
   readonly admin: AdminRepository;
 }

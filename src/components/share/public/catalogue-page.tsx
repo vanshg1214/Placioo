@@ -7,6 +7,7 @@ import { PublicArButton } from "./public-ar-button";
 import { PublicLoading, PublicNotFound } from "./public-states";
 import { formatPrice, publicThemeStyle } from "./public-theme";
 import { useSharedViewer } from "./shared-viewer";
+import { useProductTracking } from "./use-product-tracking";
 import { getBackend } from "@/lib/data";
 import { usePublicData } from "./use-public-snapshot";
 
@@ -72,6 +73,8 @@ export function CatalogueView({ snapshot, preview = false }: { snapshot: ShareSn
 function CatalogueItem({ product, snapshot, preview }: { product: SharedProduct; snapshot: ShareSnapshot; preview: boolean }) {
   const catalogue = snapshot.catalogue!;
   const { viewer, element, canActivate } = useSharedViewer(product, { className: "size-full bg-transparent" });
+  // The editor's preview isn't a visit.
+  const onArStart = useProductTracking(snapshot.site.brand.slug, product.slug, "link", element, !preview);
   const price = catalogue.showPrice ? formatPrice(product.price, product.currency) : null;
   const href = PUBLIC_ROUTES.product(snapshot.site.brand.slug, product.slug);
   const pageUrl = typeof window === "undefined" ? "" : `${window.location.origin}${href}`;
@@ -100,6 +103,7 @@ function CatalogueItem({ product, snapshot, preview }: { product: SharedProduct;
         viewer={element}
         canActivate={canActivate}
         pageUrl={pageUrl}
+        onStart={onArStart}
         className={cn("mt-4", layout === "grid" ? "w-full" : "max-w-xs")}
       />
     </div>

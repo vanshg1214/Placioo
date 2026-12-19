@@ -1,3 +1,4 @@
+import type { ProductStatRow } from "@/lib/analytics/events";
 import { createDefaultBrandSite } from "@/lib/brand-site/schema";
 import { SITE_SLUG_MAX, suggestSiteSlug } from "@/lib/catalog/slug";
 import type { ArConfig } from "@/lib/ar/schema";
@@ -135,6 +136,8 @@ export interface LocalLookPresetRecord {
   createdAt: string;
 }
 
+export type LocalStatRecord = ProductStatRow & { brandId: string };
+
 export interface LocalDatabase {
   users: LocalUserRecord[];
   /** Id of the signed-in user, if any. */
@@ -152,6 +155,8 @@ export interface LocalDatabase {
   catalogs: LocalCatalogRecord[];
   sites: LocalSiteRecord[];
   adminActions: LocalAdminActionRecord[];
+  /** Product analytics: daily totals per brand, product and source. */
+  stats: LocalStatRecord[];
 }
 
 const EMPTY_DB: LocalDatabase = {
@@ -170,6 +175,7 @@ const EMPTY_DB: LocalDatabase = {
   catalogs: [],
   sites: [],
   adminActions: [],
+  stats: [],
 };
 
 function getStorage(): Storage {
@@ -235,7 +241,7 @@ function assignMissingBrands(db: LocalDatabase): boolean {
       const user = db.users.find((u) => u.id === project.userId);
       const name = user?.companyName?.trim() || "My brand";
       const now = new Date().toISOString();
-      const brand: Brand = { id: newId(), userId: project.userId, name, slug: freeBrandSlug(db, name), description: "", site: createDefaultBrandSite(), kitToken: null, createdAt: now, updatedAt: now };
+      const brand: Brand = { id: newId(), userId: project.userId, name, slug: freeBrandSlug(db, name), description: "", site: createDefaultBrandSite(), kitToken: null, customDomain: null, createdAt: now, updatedAt: now };
       db.brands.push(brand);
       brandId = brand.id;
       brandOf.set(project.userId, brandId);
