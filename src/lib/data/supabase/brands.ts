@@ -1,4 +1,5 @@
 import { parseBrandSiteConfig, type BrandSiteConfig } from "@/lib/brand-site/schema";
+import { newKitToken } from "@/lib/delivery/kit-token";
 import { RESERVED_SLUGS, validateSiteSlug } from "@/lib/catalog/slug";
 import { AppError } from "@/lib/errors";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
@@ -13,11 +14,12 @@ interface BrandRow {
   slug: string;
   description: string;
   site_config: unknown;
+  kit_token: string | null;
   created_at: string;
   updated_at: string;
 }
 
-const COLUMNS = "id,user_id,name,slug,description,site_config,created_at,updated_at";
+const COLUMNS = "id,user_id,name,slug,description,site_config,kit_token,created_at,updated_at";
 
 const toBrand = (row: BrandRow): Brand => ({
   id: row.id,
@@ -26,6 +28,7 @@ const toBrand = (row: BrandRow): Brand => ({
   slug: row.slug,
   description: row.description,
   site: parseBrandSiteConfig(row.site_config),
+  kitToken: row.kit_token,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -94,6 +97,21 @@ export function createSupabaseBrands(): BrandRepository {
         .eq("id", id)
         .select(COLUMNS)
         .single<BrandRow>();
+      if (error) throw toAppError(error);
+      return toBrand(data);
+    },
+
+    async setKitLink(id, action) {
+      let kitToken: string | null = null;
+      if (action === "create") {
+        const { data, error } = await supabase.from("brands").select("kit_token").eq("id", id).maybeSingle<{ kit_token: string | null }>();
+        if (error) throw toAppError(error);
+        if (!data) throw new AppError("not_found", "This brand no longer exists.");
+        kitToken = data.kit_token ?? newKitToken();
+      } else if (action === "replace") {
+        kitToken = newKitToken();
+      }
+      const { data, error } = await supabase.from("brands").update({ kit_token: kitToken }).eq("id", id).select(COLUMNS).single<BrandRow>();
       if (error) throw toAppError(error);
       return toBrand(data);
     },

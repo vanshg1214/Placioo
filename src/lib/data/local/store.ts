@@ -235,7 +235,7 @@ function assignMissingBrands(db: LocalDatabase): boolean {
       const user = db.users.find((u) => u.id === project.userId);
       const name = user?.companyName?.trim() || "My brand";
       const now = new Date().toISOString();
-      const brand: Brand = { id: newId(), userId: project.userId, name, slug: freeBrandSlug(db, name), description: "", site: createDefaultBrandSite(), createdAt: now, updatedAt: now };
+      const brand: Brand = { id: newId(), userId: project.userId, name, slug: freeBrandSlug(db, name), description: "", site: createDefaultBrandSite(), kitToken: null, createdAt: now, updatedAt: now };
       db.brands.push(brand);
       brandId = brand.id;
       brandOf.set(project.userId, brandId);

@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { cache } from "react";
 
 import { validateSiteSlug } from "@/lib/catalog/slug";
-import { findSharedProduct, parseBrandCollection, parseBrandSite, type BrandSite, type ShareSnapshot } from "@/lib/catalog/snapshot";
+import { findSharedProduct, parseBrandCollection, parseBrandKit, parseBrandSite, type BrandKit, type BrandSite, type ShareSnapshot } from "@/lib/catalog/snapshot";
+import { isKitToken } from "@/lib/delivery/kit-token";
 import { env } from "@/lib/env";
 
 /**
@@ -57,6 +58,13 @@ export const getBrandSite = cache(async (rawBrand: string): Promise<BrandSite | 
   return parseBrandSite(await callPublic("get_brand_site", { p_brand: brand }));
 });
 
+/** A client delivery page, by its private code. */
+export const getBrandKit = cache(async (token: string): Promise<BrandKit | null | undefined> => {
+  if (!serverSide()) return undefined;
+  if (!isKitToken(token)) return null;
+  return parseBrandKit(await callPublic("get_brand_kit", { p_token: token }));
+});
+
 const NOT_FOUND: Metadata = { title: "Not found", robots: { index: false, follow: false } };
 const LOCAL: Metadata = { title: "3D and AR", robots: { index: false } };
 
@@ -107,4 +115,12 @@ export async function brandMetadata(brand: string): Promise<Metadata> {
     site.brand.name,
     site.collections.flatMap((c) => c.products).find((p) => p.posterUrl)?.posterUrl,
   );
+}
+
+/** Delivery pages are private: never indexed, no social preview beyond the title. */
+export async function kitMetadata(token: string): Promise<Metadata> {
+  const kit = await getBrandKit(token);
+  if (kit === undefined) return { title: "3D and AR kit", robots: { index: false, follow: false } };
+  if (!kit) return NOT_FOUND;
+  return { title: { absolute: `${kit.site.brand.name}: 3D and AR kit` }, robots: { index: false, follow: false } };
 }

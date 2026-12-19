@@ -34,7 +34,7 @@ import type { CatalogConfig } from "@/lib/catalog/schema";
 import type { ShareSnapshot } from "@/lib/catalog/snapshot";
 import type { CreateProjectInput, UpdateProjectInput } from "@/lib/schemas/project";
 import type { CreateBrandInput, UpdateBrandInput } from "@/lib/schemas/brand";
-import type { BrandSite } from "@/lib/catalog/snapshot";
+import type { BrandKit, BrandSite } from "@/lib/catalog/snapshot";
 import type { LoginInput } from "@/lib/schemas/auth";
 
 /**
@@ -117,6 +117,11 @@ export interface BrandRepository {
   update(id: string, input: UpdateBrandInput): Promise<Brand>;
   /** Saves the brand's website settings. They are live as soon as they're saved. */
   saveSite(id: string, site: BrandSiteConfig): Promise<Brand>;
+  /**
+   * The client delivery page's private link: create it, replace it (the old link
+   * stops working) or remove it (the page goes offline).
+   */
+  setKitLink(id: string, action: "create" | "replace" | "remove"): Promise<Brand>;
   remove(id: string): Promise<void>;
   /** Is this address free (for `brandId`, when renaming)? Brand addresses are unique on the platform. */
   checkSlug(slug: string, brandId?: string): Promise<SlugStatus>;
@@ -316,6 +321,8 @@ export interface PublishRepository {
   getBrandCollection(brandSlug: string, collectionSlug: string): Promise<ShareSnapshot | null>;
   /** The brand and all its live collections, or null if the brand doesn't exist or is offline. */
   getBrandSite(brandSlug: string): Promise<BrandSite | null>;
+  /** A brand's client delivery page by its private code, or null if the code is wrong, removed or the brand is offline. */
+  getBrandKit(token: string): Promise<BrandKit | null>;
 }
 
 export interface DataBackend {

@@ -44,6 +44,8 @@ export const ROUTES = {
 
 /** Public, anonymous pages and files that published products are served from. */
 export const PUBLIC_ROUTES = {
+  /** A brand's client delivery page, by its private code. */
+  kit: (token: string) => `/kit/${token}`,
   /** The brand's page: its live collections. */
   brand: (brand: string) => `/p/${brand}`,
   /** A collection's catalogue page (only when the owner made one). */

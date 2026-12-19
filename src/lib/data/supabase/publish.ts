@@ -1,5 +1,6 @@
 import { RESERVED_SLUGS, validateSiteSlug } from "@/lib/catalog/slug";
-import { parseBrandCollection, parseBrandSite, parseSnapshot } from "@/lib/catalog/snapshot";
+import { isKitToken } from "@/lib/delivery/kit-token";
+import { parseBrandCollection, parseBrandKit, parseBrandSite, parseSnapshot } from "@/lib/catalog/snapshot";
 import { AppError } from "@/lib/errors";
 import { publishedPaths } from "@/lib/storage/paths";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
@@ -251,6 +252,13 @@ export function createSupabasePublish(storage: StorageClient): PublishRepository
       const { data, error } = await supabase.rpc("get_brand_site", { p_brand: brandSlug });
       if (error) throw toAppError(error);
       return parseBrandSite(data);
+    },
+
+    async getBrandKit(token) {
+      if (!isKitToken(token)) return null;
+      const { data, error } = await supabase.rpc("get_brand_kit", { p_token: token });
+      if (error) throw toAppError(error);
+      return parseBrandKit(data);
     },
   };
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { QueryError } from "@/components/layout/query-error";
 import { CopyLink } from "@/components/share/copy-field";
+import { ClientDelivery } from "./client-delivery";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBrand } from "@/hooks/use-brands";
@@ -68,6 +69,8 @@ export function BrandShareView({ brandId }: { brandId: string }) {
           </p>
         )}
       </section>
+
+      <ClientDelivery brand={brand.data} hasLive={live.length > 0} />
 
       <section aria-labelledby="brand-share-collections" className="space-y-3">
         <div>

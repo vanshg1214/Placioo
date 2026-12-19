@@ -1,6 +1,7 @@
 import { RESERVED_SLUGS, validateSiteSlug } from "@/lib/catalog/slug";
+import { isKitToken } from "@/lib/delivery/kit-token";
 import { parseBrandSiteConfig } from "@/lib/brand-site/schema";
-import { LOCAL_URL_PREFIX, findSharedProduct, withBrand, type ShareSnapshot } from "@/lib/catalog/snapshot";
+import { LOCAL_URL_PREFIX, findSharedProduct, withBrand, type BrandSite, type ShareSnapshot } from "@/lib/catalog/snapshot";
 import { AppError } from "@/lib/errors";
 import { publishedPaths } from "@/lib/storage/paths";
 import type { PublishRepository, PublishedSite, SlugStatus } from "../types";
@@ -75,6 +76,17 @@ export function createLocalPublish(blobs: BlobStore = getDefaultBlobStore()): Pu
     return record.publicId;
   }
 
+
+  /** A brand and its live collections, with files resolved for this browser. */
+  async function brandSite(brandSlug: string): Promise<BrandSite | null> {
+    const live = liveBrand(readDb(), brandSlug);
+    if (!live) return null;
+    const { slug, name, description, site } = live.brand;
+    return {
+      brand: { slug, name, description, site: parseBrandSiteConfig(site) },
+      collections: await Promise.all(live.snapshots.map((snapshot) => resolveLocalSnapshotUrls(snapshot, blobs))),
+    };
+  }
   return {
     async getSite(projectId) {
       const db = readDb();
@@ -203,14 +215,17 @@ export function createLocalPublish(blobs: BlobStore = getDefaultBlobStore()): Pu
       return found ? resolveLocalSnapshotUrls(found, blobs) : null;
     },
 
-    async getBrandSite(brandSlug) {
-      const live = liveBrand(readDb(), brandSlug);
-      if (!live) return null;
-      const { slug, name, description, site } = live.brand;
-      return {
-        brand: { slug, name, description, site: parseBrandSiteConfig(site) },
-        collections: await Promise.all(live.snapshots.map((snapshot) => resolveLocalSnapshotUrls(snapshot, blobs))),
-      };
+    async getBrandKit(token) {
+      if (!isKitToken(token)) return null;
+      const db = readDb();
+      const brand = db.brands.find((b) => b.kitToken === token);
+      if (!brand) return null;
+      const site = await brandSite(brand.slug);
+      if (!site) return null;
+      const owner = db.users.find((u) => u.id === brand.userId);
+      return { site, preparedBy: owner?.companyName?.trim() || null };
     },
+
+    getBrandSite: brandSite,
   };
 }

@@ -36,6 +36,8 @@ export interface Brand {
   description: string;
   /** The brand's website settings (the page at /p/<slug>). */
   site: BrandSiteConfig;
+  /** Private code of the client delivery page (/kit/<code>); null while the page is off. */
+  kitToken: string | null;
   createdAt: string;
   updatedAt: string;
 }

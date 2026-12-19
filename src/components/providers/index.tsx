@@ -18,8 +18,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
       }),
   );
 
-  // Public pages (shared links, embeds on other websites) are for anonymous visitors: no account check.
-  const isPublic = /^\/(p|embed)\//.test(usePathname() ?? "");
+  // Public pages (shared links, embeds on other websites, client delivery pages) are for anonymous visitors: no account check.
+  const isPublic = /^\/(p|embed|kit)\//.test(usePathname() ?? "");
 
   return (
     <QueryClientProvider client={queryClient}>

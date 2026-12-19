@@ -68,6 +68,13 @@ export interface BrandSite {
   collections: ShareSnapshot[];
 }
 
+/** A brand's client delivery page: its website data and who prepared it. */
+export interface BrandKit {
+  site: BrandSite;
+  /** The agency's company name, when it set one. */
+  preparedBy: string | null;
+}
+
 export interface SnapshotInput {
   slug: string;
   projectName: string;
@@ -294,4 +301,12 @@ export function parseBrandSite(input: unknown): BrandSite | null {
     return snapshot ? [withBrand(snapshot, brand)] : [];
   });
   return { brand: { ...brand, site }, collections };
+}
+
+/** Validates a client delivery page: `{ brand, collections, preparedBy }`. */
+export function parseBrandKit(input: unknown): BrandKit | null {
+  const site = parseBrandSite(input);
+  if (!site) return null;
+  const preparedBy = str(obj(input).preparedBy).trim().slice(0, 100);
+  return { site, preparedBy: preparedBy || null };
 }

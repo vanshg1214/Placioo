@@ -74,6 +74,15 @@ export function useSaveBrandSite() {
   });
 }
 
+/** Creates, replaces or removes the brand's client delivery page link. */
+export function useBrandKitLink() {
+  const invalidate = useInvalidateBrands();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: "create" | "replace" | "remove" }) => getBackend().brands.setKitLink(id, action),
+    onSuccess: invalidate,
+  });
+}
+
 /**
  * Deletes a brand with everything in it: each collection is deleted first (its
  * links stop working and its files are removed), then the brand itself.
