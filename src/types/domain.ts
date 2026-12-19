@@ -21,9 +21,27 @@ export interface AppUser {
 
 export type ProjectStatus = "draft" | "published";
 
+/**
+ * A client brand. It owns the public web address (`/p/<brand slug>/...`) and
+ * groups the brand's collections. In the interface a project is a "collection".
+ */
+export interface Brand {
+  id: string;
+  userId: string;
+  name: string;
+  /** Public address: the first part of every link of the brand. Unique on the platform. */
+  slug: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A collection of products (shown as "Collection" in the interface; stored as a project). */
 export interface Project {
   id: string;
   userId: string;
+  /** The brand this collection belongs to. */
+  brandId: string;
   name: string;
   slug: string;
   description: string;

@@ -7,11 +7,22 @@ import { PublicArButton } from "./public-ar-button";
 import { PublicLoading, PublicNotFound } from "./public-states";
 import { formatPrice, publicThemeStyle } from "./public-theme";
 import { useSharedViewer } from "./shared-viewer";
-import { usePublicSnapshot } from "./use-public-snapshot";
+import { getBackend } from "@/lib/data";
+import { usePublicData } from "./use-public-snapshot";
 
-/** The optional catalogue page: a heading, an intro, then each product with its 3D view and AR button. */
-export function PublicCataloguePage({ site, initial }: { site: string; initial: ShareSnapshot | null | undefined }) {
-  const snapshot = usePublicSnapshot(site, initial);
+/** A collection's optional catalogue page: a heading, an intro, then each product with its 3D view and AR button. */
+export function PublicCataloguePage({
+  brand,
+  collection,
+  initial,
+}: {
+  brand: string;
+  collection: string;
+  initial: ShareSnapshot | null | undefined;
+}) {
+  const snapshot = usePublicData(["collection", brand, collection], initial, () =>
+    getBackend().publish.getBrandCollection(brand, collection),
+  );
   if (snapshot === undefined) return <PublicLoading />;
   if (!snapshot?.catalogue) return <PublicNotFound local={initial === undefined} />;
   return <CatalogueView snapshot={snapshot} />;
@@ -26,6 +37,13 @@ export function CatalogueView({ snapshot, preview = false }: { snapshot: ShareSn
   return (
     <div data-public className={cn(!preview && "min-h-dvh")} style={publicThemeStyle(snapshot)}>
       <header className="mx-auto max-w-6xl px-5 pt-14 pb-10 sm:px-8 sm:pt-20">
+        {preview ? (
+          <p className="mb-6 text-sm font-semibold opacity-70">{snapshot.site.brand.name}</p>
+        ) : (
+          <a href={PUBLIC_ROUTES.brand(snapshot.site.brand.slug)} className="mb-6 inline-block text-sm font-semibold opacity-70 hover:opacity-100">
+            {snapshot.site.brand.name}
+          </a>
+        )}
         <h1 className="max-w-3xl text-[2rem] leading-[1.1] font-semibold tracking-[-0.025em] sm:text-[2.75rem]">
           {catalogue.heading || snapshot.site.name}
         </h1>
@@ -55,7 +73,7 @@ function CatalogueItem({ product, snapshot, preview }: { product: SharedProduct;
   const catalogue = snapshot.catalogue!;
   const { viewer, element, canActivate } = useSharedViewer(product, { className: "size-full bg-transparent" });
   const price = catalogue.showPrice ? formatPrice(product.price, product.currency) : null;
-  const href = PUBLIC_ROUTES.product(snapshot.site.slug, product.slug);
+  const href = PUBLIC_ROUTES.product(snapshot.site.brand.slug, product.slug);
   const pageUrl = typeof window === "undefined" ? "" : `${window.location.origin}${href}`;
   const layout = catalogue.layout;
 

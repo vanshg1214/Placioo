@@ -4,6 +4,7 @@ import { createLocalAdmin } from "./local/admin";
 import { createLocalAppearances, createLocalLookPresets } from "./local/appearance";
 import { createLocalAr } from "./local/ar";
 import { createLocalAuth } from "./local/auth";
+import { createLocalBrands } from "./local/brands";
 import { createLocalCatalog } from "./local/catalog";
 import { createLocalPublish } from "./local/publish";
 import { createLocalCategories } from "./local/categories";
@@ -13,6 +14,7 @@ import { createSupabaseAdmin } from "./supabase/admin";
 import { createSupabaseAppearances, createSupabaseLookPresets } from "./supabase/appearance";
 import { createSupabaseAr } from "./supabase/ar";
 import { createSupabaseAuth } from "./supabase/auth";
+import { createSupabaseBrands } from "./supabase/brands";
 import { createSupabaseCatalog } from "./supabase/catalog";
 import { createSupabasePublish } from "./supabase/publish";
 import { createSupabaseCategories } from "./supabase/categories";
@@ -28,6 +30,7 @@ function createSupabaseBackend(): DataBackend {
   return {
     kind: "supabase",
     auth: createSupabaseAuth(),
+    brands: createSupabaseBrands(),
     projects: createSupabaseProjects(storage),
     products: createSupabaseProducts(storage),
     categories: createSupabaseCategories(),
@@ -44,6 +47,7 @@ function createLocalBackend(): DataBackend {
   return {
     kind: "local",
     auth: createLocalAuth(),
+    brands: createLocalBrands(),
     projects: createLocalProjects(),
     products: createLocalProducts(),
     categories: createLocalCategories(),

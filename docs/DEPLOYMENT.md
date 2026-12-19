@@ -7,7 +7,7 @@ people once the app runs on a public **https** address.
 ## 1. Supabase
 
 1. Create a project at supabase.com (pick the region closest to your users).
-2. SQL editor: run every file in `supabase/migrations/` **in order**, 000001 to 000008.
+2. SQL editor: run every file in `supabase/migrations/` **in order**, 000001 to 000009.
 3. Authentication → URL configuration:
    - Site URL: your live address, e.g. `https://placioo.vercel.app`
    - Redirect URLs: add `https://<your address>/auth/callback` and `https://<your address>/auth/confirm`
@@ -37,7 +37,7 @@ Framework preset: Next.js (detected automatically). Build command and output: de
 
 ## 3. Check on real devices
 
-- Sign up, upload a model, set it Active, Share → Create links.
+- Sign up, create a brand, add a collection, upload a model, set it Active, then Share → Create links.
 - Open a product link on an **Android** phone (Chrome): "View in your room" should open Google's AR viewer.
 - Open it on an **iPhone** (Safari): it should open AR Quick Look.
 - Scan the QR code from a computer screen.

@@ -26,7 +26,7 @@ export interface ShareData {
 }
 
 export function toShareData(snapshot: ShareSnapshot, product: SharedProduct, origin: string): ShareData {
-  const site = snapshot.site.slug;
+  const site = snapshot.site.brand.slug;
   const pageUrl = `${origin}${PUBLIC_ROUTES.product(site, product.slug)}`;
   const fallback = arFallbackUrl(pageUrl);
   return {

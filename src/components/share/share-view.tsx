@@ -2,7 +2,7 @@
 
 import { AlertTriangle, Check, Copy, ExternalLink, Loader2, Package, RefreshCw, Share2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/providers/auth-provider";
@@ -14,18 +14,18 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { useLiveSnapshot, usePublish, usePublishedSite, useSaveShareConfig, useShareConfig, useSlugCheck } from "@/hooks/use-catalog";
+import { useBrand } from "@/hooks/use-brands";
+import { useLiveSnapshot, usePublish, usePublishedSite, useSaveShareConfig, useShareConfig } from "@/hooks/use-catalog";
 import { useProducts } from "@/hooks/use-products";
 import { useProject } from "@/hooks/use-projects";
 import { createDefaultCatalogConfig, type CatalogConfig } from "@/lib/catalog/schema";
-import { SITE_SLUG_MAX, suggestSiteSlug, validateSiteSlug } from "@/lib/catalog/slug";
 import type { SharedProduct, ShareSnapshot } from "@/lib/catalog/snapshot";
 import type { PublishedSite } from "@/lib/data/types";
 import { PUBLIC_ROUTES, ROUTES } from "@/lib/constants";
 import type { PublishStep } from "@/lib/publish/publish";
 import { formatRelativeTime } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
-import type { Product } from "@/types/domain";
+import type { Brand, Product } from "@/types/domain";
 import { CatalogueSection } from "./catalogue-section";
 import { useCopied } from "./copy-field";
 import { ShareProductDialog } from "./share-product-dialog";
@@ -33,28 +33,32 @@ import { ShareProductDialog } from "./share-product-dialog";
 /* eslint-disable @next/next/no-img-element -- thumbnails are signed/blob URLs */
 
 /**
- * A project's sharing hub: one address for the project, then every product's
- * link, QR code and embed codes. Changes go live when the owner updates the links.
+ * A collection's sharing hub: every product's link, QR code and embed codes,
+ * under the brand's address. Changes go live when the owner updates the links.
  */
 export function ShareView({ projectId }: { projectId: string }) {
   const { backendKind } = useAuth();
   const project = useProject(projectId);
+  const brand = useBrand(project.data?.brandId ?? "");
   const products = useProducts(projectId);
   const config = useShareConfig(projectId);
   const site = usePublishedSite(projectId);
-  const live = site.data?.isPublished && !site.data.takenDownAt ? site.data.slug : null;
+  const live =
+    site.data?.isPublished && !site.data.takenDownAt && brand.data ? { brand: brand.data.slug, collection: site.data.slug } : null;
   const snapshot = useLiveSnapshot(live);
 
-  const error = products.error ?? config.error ?? site.error;
+  const error = products.error ?? config.error ?? site.error ?? brand.error;
   if (error) return <QueryError error={error} onRetry={() => void Promise.all([products.refetch(), config.refetch(), site.refetch()])} />;
-  if (products.isPending || config.isPending || site.isPending || project.isPending || (live && snapshot.isPending)) {
+  if (products.isPending || config.isPending || site.isPending || project.isPending || brand.isPending || (live && snapshot.isPending)) {
     return <ShareSkeleton />;
   }
+  if (!brand.data) return <QueryError error={new Error("This collection's brand no longer exists.")} onRetry={() => void brand.refetch()} />;
 
   return (
     <ShareContent
       projectId={projectId}
       projectName={project.data?.name ?? ""}
+      brand={brand.data}
       products={products.data ?? []}
       config={config.data ?? createDefaultCatalogConfig()}
       site={site.data ?? null}
@@ -67,6 +71,7 @@ export function ShareView({ projectId }: { projectId: string }) {
 function ShareContent({
   projectId,
   projectName,
+  brand,
   products,
   config,
   site,
@@ -75,6 +80,7 @@ function ShareContent({
 }: {
   projectId: string;
   projectName: string;
+  brand: Brand;
   products: Product[];
   config: CatalogConfig;
   site: PublishedSite | null;
@@ -102,14 +108,14 @@ function ShareContent({
         description="Each Active product with a 3D model gets its own link, QR code and embed codes for your website."
       />
 
-      <AddressCard projectId={projectId} projectName={projectName} site={site} stale={stale} localMode={localMode} />
+      <AddressCard projectId={projectId} brand={brand} site={site} stale={stale} localMode={localMode} />
 
       <ProductList
         projectId={projectId}
         products={products}
         config={config}
         liveById={liveById}
-        siteSlug={isLive && site ? site.slug : null}
+        brandSlug={isLive ? brand.slug : null}
         onShare={setDialog}
       />
 
@@ -133,7 +139,7 @@ function ShareContent({
         <ShareProductDialog
           open
           onOpenChange={(open) => !open && setDialog(null)}
-          site={site.slug}
+          site={brand.slug}
           product={dialog}
           arLabel={config.arLabel}
           localMode={localMode}
@@ -149,37 +155,26 @@ const isShareable = (product: Product) => product.status === "active" && product
 
 function AddressCard({
   projectId,
-  projectName,
+  brand,
   site,
   stale,
   localMode,
 }: {
   projectId: string;
-  projectName: string;
+  brand: Brand;
   site: PublishedSite | null;
   stale: boolean;
   localMode: boolean;
 }) {
   const { publish, unpublish } = usePublish(projectId);
-  const [slug, setSlug] = useState(site?.slug ?? suggestSiteSlug(projectName));
-  const [debounced, setDebounced] = useState(slug);
   const [step, setStep] = useState<PublishStep | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
   const isLive = Boolean(site?.isPublished && !site.takenDownAt);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
 
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(slug), 350);
-    return () => clearTimeout(timer);
-  }, [slug]);
-
-  const formatError = validateSiteSlug(slug);
-  const check = useSlugCheck(projectId, debounced, !formatError && debounced === slug && !isLive);
-  const taken = check.data === "taken";
-
   async function goLive() {
     try {
-      await publish.mutateAsync({ slug: isLive ? site!.slug : slug, onStep: setStep });
+      await publish.mutateAsync({ onStep: setStep });
       toast.success(isLive ? "Links updated" : "Your links are live");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't update the links.");
@@ -206,7 +201,7 @@ function AddressCard({
           <div>
             <h2 className="font-semibold">Sharing was turned off by an administrator</h2>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              Links and embeds for this project don&apos;t work.
+              Links and embeds for this collection don&apos;t work.
               {site.takenDownReason && <> Reason: “{site.takenDownReason}”.</>} Contact support to have them restored.
             </p>
           </div>
@@ -225,41 +220,7 @@ function AddressCard({
             {isLive && site && <span className="text-sm text-muted-foreground">· updated {formatRelativeTime(site.publishedAt)}</span>}
           </div>
 
-          {isLive && site ? (
-            <LiveAddress url={`${origin}${PUBLIC_ROUTES.catalogue(site.slug)}`} slug={site.slug} />
-          ) : (
-            <div className="mt-3 max-w-xl">
-              <label htmlFor="share-address" className="text-sm text-muted-foreground">
-                Choose the address your product links start with
-              </label>
-              <div
-                className={cn(
-                  "mt-2 flex h-10 items-center overflow-hidden rounded-lg border bg-background text-sm focus-within:ring-3 focus-within:ring-ring/50",
-                  (formatError || taken) && slug ? "border-destructive" : "border-input",
-                )}
-              >
-                <span className="shrink-0 border-r bg-muted/50 px-3 py-2 font-mono text-[0.8125rem] text-muted-foreground">
-                  {origin.replace(/^https?:\/\//, "")}/p/
-                </span>
-                <input
-                  id="share-address"
-                  value={slug}
-                  maxLength={SITE_SLUG_MAX}
-                  onChange={(event) => setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
-                  className="h-full min-w-0 flex-1 bg-transparent px-3 font-mono text-[0.8125rem] outline-none"
-                  aria-invalid={Boolean(formatError || taken)}
-                  aria-describedby="share-address-help"
-                />
-                <span className="pr-3">
-                  {!formatError && (check.isFetching || debounced !== slug) && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />}
-                  {!formatError && check.data === "available" && debounced === slug && <Check className="size-4 text-emerald-600" aria-label="Available" />}
-                </span>
-              </div>
-              <p id="share-address-help" className={cn("mt-1.5 text-xs", (formatError || taken) && slug ? "text-destructive" : "text-muted-foreground")}>
-                {formatError ?? (taken ? "This address is already used. Try another." : "Lowercase letters, numbers and dashes. You can't change it once your links are out.")}
-              </p>
-            </div>
-          )}
+          <BrandAddress origin={origin} brand={brand} live={isLive} />
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -272,7 +233,7 @@ function AddressCard({
             size="lg"
             variant={isLive && !stale ? "outline" : "default"}
             onClick={goLive}
-            disabled={publish.isPending || (!isLive && (Boolean(formatError) || taken || check.isFetching))}
+            disabled={publish.isPending}
           >
             {publish.isPending ? <Loader2 className="animate-spin" /> : isLive ? <RefreshCw /> : <Share2 />}
             {isLive ? "Update links" : "Create links"}
@@ -296,10 +257,10 @@ function AddressCard({
       <Dialog open={confirmStop} onOpenChange={setConfirmStop}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Stop sharing this project?</DialogTitle>
+            <DialogTitle>Stop sharing this collection?</DialogTitle>
             <DialogDescription>
-              Every product link, QR code and embed on other websites stops working right away. You can share again later
-              on the same address.
+              Every product link, QR code and embed of this collection stops working right away. The brand&apos;s other
+              collections are not affected. You can share again later on the same addresses.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -316,11 +277,17 @@ function AddressCard({
   );
 }
 
-function LiveAddress({ url, slug }: { url: string; slug: string }) {
+/** Links use the brand's address, which is set on the brand (not per collection). */
+function BrandAddress({ origin, brand, live }: { origin: string; brand: Brand; live: boolean }) {
+  const prefix = `${origin.replace(/^https?:\/\//, "")}${PUBLIC_ROUTES.brand(brand.slug)}/`;
   return (
     <p className="mt-2 text-sm text-muted-foreground">
-      Product links start with <span className="font-mono text-[0.8125rem] text-foreground">{url.replace(/^https?:\/\//, "")}/</span>
-      <span className="sr-only"> (address {slug})</span>
+      {live ? "Product links start with " : "Product links will start with "}
+      <span className="font-mono text-[0.8125rem] text-foreground">{prefix}</span>
+      {" · "}
+      <Link href={ROUTES.brandSettings(brand.id)} className="underline-offset-4 hover:text-foreground hover:underline">
+        {brand.name}&apos;s address
+      </Link>
     </p>
   );
 }
@@ -358,14 +325,14 @@ function ProductList({
   products,
   config,
   liveById,
-  siteSlug,
+  brandSlug,
   onShare,
 }: {
   projectId: string;
   products: Product[];
   config: CatalogConfig;
   liveById: Map<string, SharedProduct>;
-  siteSlug: string | null;
+  brandSlug: string | null;
   onShare: (product: SharedProduct) => void;
 }) {
   const save = useSaveShareConfig(projectId);
@@ -406,8 +373,8 @@ function ProductList({
             key={product.id}
             product={product}
             shared={!config.hiddenProducts.includes(product.id)}
-            live={siteSlug ? (liveById.get(product.id) ?? null) : null}
-            siteSlug={siteSlug}
+            live={brandSlug ? (liveById.get(product.id) ?? null) : null}
+            brandSlug={brandSlug}
             onToggle={(value) => toggle(product, value)}
             onShare={onShare}
           />
@@ -421,14 +388,14 @@ function ProductRow({
   product,
   shared,
   live,
-  siteSlug,
+  brandSlug,
   onToggle,
   onShare,
 }: {
   product: Product;
   shared: boolean;
   live: SharedProduct | null;
-  siteSlug: string | null;
+  brandSlug: string | null;
   onToggle: (shared: boolean) => void;
   onShare: (product: SharedProduct) => void;
 }) {
@@ -440,8 +407,8 @@ function ProductRow({
   if (reason) state = reason;
   else if (!shared) state = "Not shared";
   else if (live) state = live.ar ? "Live with AR" : "Live, 3D only (AR is off)";
-  else state = siteSlug ? "Shared after the next update" : "Gets a link when you create links";
-  const pageUrl = live && siteSlug ? PUBLIC_ROUTES.product(siteSlug, live.slug) : null;
+  else state = brandSlug ? "Shared after the next update" : "Gets a link when you create links";
+  const pageUrl = live && brandSlug ? PUBLIC_ROUTES.product(brandSlug, live.slug) : null;
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-3.5 sm:flex-nowrap">

@@ -1,9 +1,8 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { ProjectsView } from "@/components/projects/projects-view";
+import { ROUTES } from "@/lib/constants";
 
-export const metadata: Metadata = { title: "Projects" };
-
+/** Collections live inside brands now. */
 export default function ProjectsPage() {
-  return <ProjectsView />;
+  redirect(ROUTES.brands);
 }

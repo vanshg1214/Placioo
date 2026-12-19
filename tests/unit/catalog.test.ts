@@ -201,6 +201,7 @@ describe("publishing a snapshot", () => {
     return buildSnapshot({
       slug: "oak-co",
       projectName: "Furniture Collection",
+      brand: { slug: "oak-and-co", name: "Oak & Co" },
       config,
       products,
       publications: new Map(products.map((p) => [p.id, publication(p.id)])),
@@ -262,7 +263,7 @@ describe("publishing a snapshot", () => {
 
   it("skips a product nothing was published for, rather than listing a broken one", () => {
     const snapshot = buildSnapshot({
-      slug: "oak-co", projectName: "P", config: createDefaultCatalogConfig(), products: [product("a"), product("b")],
+      slug: "oak-co", projectName: "P", brand: { slug: "oak-and-co", name: "Oak & Co" }, config: createDefaultCatalogConfig(), products: [product("a"), product("b")],
       publications: new Map([["a", publication("a")]]), publishedAt: "2026-02-02T00:00:00Z",
     });
     expect(snapshot.products.map((p) => p.id)).toEqual(["a"]);
@@ -273,7 +274,7 @@ describe("reading a public snapshot back", () => {
   const config = createDefaultCatalogConfig();
   config.catalogue.enabled = true;
   const good = buildSnapshot({
-    slug: "oak-co", projectName: "P", config, products: [product("a")],
+    slug: "oak-co", projectName: "P", brand: { slug: "oak-and-co", name: "Oak & Co" }, config, products: [product("a")],
     publications: new Map([["a", publication("a")]]), publishedAt: "2026-02-02T00:00:00Z",
   });
 

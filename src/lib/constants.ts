@@ -12,11 +12,15 @@ export const ROUTES = {
   privacy: "/privacy",
 
   overview: "/overview",
+  brands: "/brands",
   projects: "/projects",
   models: "/models",
   share: "/share",
   settings: "/settings",
 
+  brand: (id: string) => `/brands/${id}`,
+  brandShare: (id: string) => `/brands/${id}/share`,
+  brandSettings: (id: string) => `/brands/${id}/settings`,
   project: (id: string) => `/projects/${id}`,
   projectSettings: (id: string) => `/projects/${id}/settings`,
   projectProducts: (id: string) => `/projects/${id}/products`,
@@ -39,14 +43,16 @@ export const ROUTES = {
 
 /** Public, anonymous pages and files that published products are served from. */
 export const PUBLIC_ROUTES = {
-  /** The optional catalogue page. */
-  catalogue: (site: string) => `/p/${site}`,
+  /** The brand's page: its live collections. */
+  brand: (brand: string) => `/p/${brand}`,
+  /** A collection's catalogue page (only when the owner made one). */
+  collection: (brand: string, collection: string) => `/p/${brand}/collections/${collection}`,
   /** One product: 3D view and AR button. Also what QR codes open. */
-  product: (site: string, product: string) => `/p/${site}/${product}`,
+  product: (brand: string, product: string) => `/p/${brand}/${product}`,
   /** Bare 3D viewer for an iframe on another website. */
-  embedModel: (site: string, product: string) => `/embed/${site}/${product}`,
+  embedModel: (brand: string, product: string) => `/embed/${brand}/${product}`,
   /** Data an embedded AR button needs (CORS-enabled). */
-  shareData: (site: string, product: string) => `/api/share/${site}/${product}`,
+  shareData: (brand: string, product: string) => `/api/share/${brand}/${product}`,
   /** The embed script clients paste onto their website. */
   embedScript: "/embed.js",
 } as const;
@@ -54,6 +60,7 @@ export const PUBLIC_ROUTES = {
 /** Paths that require an authenticated user. */
 export const PROTECTED_PREFIXES = [
   ROUTES.overview,
+  ROUTES.brands,
   ROUTES.projects,
   ROUTES.models,
   ROUTES.share,

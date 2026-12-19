@@ -13,8 +13,8 @@ interface Step {
 function buildSteps(hasProject: boolean): Step[] {
   return [
     {
-      title: "Create your first project",
-      description: "A project groups your products and their 3D models.",
+      title: "Add a brand and a collection",
+      description: "One brand per client; collections group its products.",
       icon: Sparkles,
       done: hasProject,
     },
@@ -55,10 +55,10 @@ export function Onboarding({ hasProject }: { hasProject: boolean }) {
             Put your first product in AR
           </h2>
           <p className="mt-3 max-w-md text-[0.9375rem] leading-relaxed text-muted-foreground">
-            Start with a project. It takes a few seconds, and everything you add later lives inside it.
+            Start with a brand for your client. Its collections, products and links all live inside it.
           </p>
           <div className="mt-8">
-            <CreateProjectButton size="lg" label="Create your first project" />
+            <CreateProjectButton size="lg" label="Create your first collection" />
           </div>
         </div>
 

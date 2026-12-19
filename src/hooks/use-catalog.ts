@@ -41,15 +41,6 @@ export function usePublishedSite(projectId: string) {
   });
 }
 
-export function useSlugCheck(projectId: string, slug: string, enabled: boolean) {
-  return useQuery({
-    queryKey: ["slug-check", projectId, slug] as const,
-    queryFn: () => getBackend().publish.checkSlug(slug, projectId),
-    enabled,
-    staleTime: 10_000,
-  });
-}
-
 export function usePublish(projectId: string) {
   const queryClient = useQueryClient();
   const refresh = () =>
@@ -64,8 +55,8 @@ export function usePublish(projectId: string) {
 
   return {
     publish: useMutation({
-      mutationFn: ({ slug, onStep }: { slug: string; onStep?: (step: PublishStep) => void }) =>
-        publishProject({ backend: getBackend(), projectId, slug, onStep }),
+      mutationFn: ({ onStep }: { onStep?: (step: PublishStep) => void } = {}) =>
+        publishProject({ backend: getBackend(), projectId, onStep }),
       onSuccess: refresh,
     }),
     unpublish: useMutation({
@@ -75,11 +66,20 @@ export function usePublish(projectId: string) {
   };
 }
 
-/** What is live right now at an address (exactly what visitors see). */
-export function useLiveSnapshot(slug: string | null) {
+/** What is live right now for a collection (exactly what visitors see). */
+export function useLiveSnapshot(address: { brand: string; collection: string } | null) {
   return useQuery({
-    queryKey: ["live-snapshot", slug] as const,
-    queryFn: () => getBackend().publish.getSnapshotBySlug(slug!),
-    enabled: slug !== null,
+    queryKey: ["live-snapshot", address?.brand, address?.collection] as const,
+    queryFn: () => getBackend().publish.getBrandCollection(address!.brand, address!.collection),
+    enabled: address !== null,
+  });
+}
+
+/** A brand and its live collections, as its public page shows them. */
+export function useLiveBrandSite(brandSlug: string | null) {
+  return useQuery({
+    queryKey: ["live-snapshot", "brand", brandSlug] as const,
+    queryFn: () => getBackend().publish.getBrandSite(brandSlug!),
+    enabled: brandSlug !== null,
   });
 }

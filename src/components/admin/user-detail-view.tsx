@@ -232,7 +232,7 @@ export function AdminUserDetailView({ userId }: { userId: string }) {
                   <td>
                     {project.site ? (
                       <span className="flex flex-col gap-1">
-                        <span className="font-mono text-xs">/p/{project.site.slug}</span>
+                        <span className="font-mono text-xs">{project.site.brandSlug ? `/p/${project.site.brandSlug} · ${project.site.slug}` : project.site.slug}</span>
                         <SiteStateBadge site={project.site} />
                         {project.site.takenDownReason && (
                           <span className="text-xs text-muted-foreground">{project.site.takenDownReason}</span>

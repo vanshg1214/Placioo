@@ -1,3 +1,4 @@
+import { SITE_SLUG_MAX, suggestSiteSlug } from "@/lib/catalog/slug";
 import type { ArConfig } from "@/lib/ar/schema";
 import type { CatalogConfig } from "@/lib/catalog/schema";
 import type { ShareSnapshot } from "@/lib/catalog/snapshot";
@@ -6,6 +7,7 @@ import type {
   AccountRole,
   AccountStatus,
   ActivityEntry,
+  Brand,
   Category,
   ModelAsset,
   Product,
@@ -136,6 +138,7 @@ export interface LocalDatabase {
   users: LocalUserRecord[];
   /** Id of the signed-in user, if any. */
   sessionUserId: string | null;
+  brands: Brand[];
   projects: Project[];
   activity: LocalActivityRecord[];
   categories: LocalCategoryRecord[];
@@ -153,6 +156,7 @@ export interface LocalDatabase {
 const EMPTY_DB: LocalDatabase = {
   users: [],
   sessionUserId: null,
+  brands: [],
   projects: [],
   activity: [],
   categories: [],
@@ -179,7 +183,10 @@ export function readDb(): LocalDatabase {
   if (!raw) return structuredClone(EMPTY_DB);
 
   try {
-    return { ...structuredClone(EMPTY_DB), ...(JSON.parse(raw) as Partial<LocalDatabase>) };
+    const db = { ...structuredClone(EMPTY_DB), ...(JSON.parse(raw) as Partial<LocalDatabase>) };
+    // Data saved before brands existed: give every owner one brand and move their collections into it.
+    if (assignMissingBrands(db)) writeDb(db);
+    return db;
   } catch {
     // Corrupt data must not brick the app; start fresh but keep a backup.
     getStorage().setItem(`${STORAGE_KEY}.corrupt-${Date.now()}`, raw);
@@ -201,4 +208,38 @@ export function updateDb<T>(mutate: (db: LocalDatabase) => T): T {
 
 export function newId(): string {
   return crypto.randomUUID();
+}
+
+/** A platform-unique brand address made from a name (mirrors the database migration). */
+export function freeBrandSlug(db: LocalDatabase, name: string, exceptBrandId?: string): string {
+  const taken = new Set(db.brands.filter((b) => b.id !== exceptBrandId).map((b) => b.slug));
+  const base = suggestSiteSlug(name);
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) {
+    const suffix = `-${n}`;
+    const candidate = `${base.slice(0, SITE_SLUG_MAX - suffix.length).replace(/-+$/g, "")}${suffix}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+/** Returns true if it changed anything. */
+function assignMissingBrands(db: LocalDatabase): boolean {
+  const orphans = db.projects.filter((project) => !project.brandId);
+  if (orphans.length === 0) return false;
+
+  const brandOf = new Map<string, string>();
+  for (const project of orphans) {
+    let brandId = brandOf.get(project.userId);
+    if (!brandId) {
+      const user = db.users.find((u) => u.id === project.userId);
+      const name = user?.companyName?.trim() || "My brand";
+      const now = new Date().toISOString();
+      const brand: Brand = { id: newId(), userId: project.userId, name, slug: freeBrandSlug(db, name), description: "", createdAt: now, updatedAt: now };
+      db.brands.push(brand);
+      brandId = brand.id;
+      brandOf.set(project.userId, brandId);
+    }
+    project.brandId = brandId;
+  }
+  return true;
 }

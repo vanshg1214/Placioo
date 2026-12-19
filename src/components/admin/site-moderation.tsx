@@ -16,6 +16,8 @@ export function SiteModeration({ site }: { site: AdminSiteSummary }) {
   const restore = useRestoreSite();
   const [dialog, setDialog] = useState<"take_down" | "restore" | null>(null);
   const state = siteState(site);
+  // The collection's links live under its brand's address.
+  const address = site.brandSlug ? `/p/${site.brandSlug} (${site.slug})` : site.slug;
 
   return (
     <div className="flex flex-wrap justify-end gap-2">
@@ -24,7 +26,7 @@ export function SiteModeration({ site }: { site: AdminSiteSummary }) {
           variant="ghost"
           size="sm"
           nativeButton={false}
-          render={<a href={PUBLIC_ROUTES.catalogue(site.slug)} target="_blank" rel="noreferrer" />}
+          render={<a href={site.brandSlug ? PUBLIC_ROUTES.brand(site.brandSlug) : "#"} target="_blank" rel="noreferrer" />}
         >
           <ExternalLink /> Open
         </Button>
@@ -42,8 +44,8 @@ export function SiteModeration({ site }: { site: AdminSiteSummary }) {
       <ConfirmDialog
         open={dialog === "take_down"}
         onOpenChange={(open) => setDialog(open ? "take_down" : null)}
-        title={`Take down /p/${site.slug}?`}
-        description="Every public link, embed and catalogue of this project stops working immediately. The owner sees your reason and can't republish until an admin restores it. Their projects and files are not touched."
+        title={`Take down ${address}?`}
+        description="Every public link, embed and catalogue of this collection stops working immediately. The owner sees your reason and can't republish until an admin restores it. Their projects and files are not touched."
         confirmLabel="Take down links"
         destructive
         reasonLabel="Reason"
@@ -56,7 +58,7 @@ export function SiteModeration({ site }: { site: AdminSiteSummary }) {
       <ConfirmDialog
         open={dialog === "restore"}
         onOpenChange={(open) => setDialog(open ? "restore" : null)}
-        title={`Restore /p/${site.slug}?`}
+        title={`Restore ${address}?`}
         description={
           site.isPublished
             ? "The public links work again right away."

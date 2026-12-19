@@ -1,3 +1,4 @@
+import { brandId } from "./helpers/brand";
 import { describe, expect, it } from "vitest";
 
 import { createLocalAppearances, createLocalLookPresets } from "@/lib/data/local/appearance";
@@ -29,7 +30,7 @@ async function setup() {
   await auth.signUp({ fullName: "Alex", email: "alex@example.com", password: "passw0rd!" });
   const projects = createLocalProjects(blobs);
   const products = createLocalProducts(blobs);
-  const project = await projects.create({ name: "P", description: "" });
+  const project = await projects.create({ brandId: await brandId(), name: "P", description: "" });
   const product = await products.create({ projectId: project.id, name: "Chair" }, model);
   return {
     auth,

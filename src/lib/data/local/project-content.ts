@@ -1,5 +1,7 @@
 import { legacyBrandingPaths, parseCatalogConfig } from "@/lib/catalog/schema";
 import { storagePaths, type Bucket } from "@/lib/storage/paths";
+import { uniqueSlug } from "@/lib/utils/slug";
+import { brandProductSlugs } from "./guards";
 import { newId, type LocalDatabase } from "./store";
 
 /** Blob keys mirror Supabase `bucket/path` addressing. */
@@ -70,10 +72,15 @@ export function cloneProjectContent(
       copies.push({ from: product.thumbnailKey, to: thumbnailKey });
     }
 
+    // Product links are /p/<brand>/<product>: the copy needs its own address in the brand.
+    const brandId = db.projects.find((p) => p.id === copyProjectId)?.brandId;
+    const slug = brandId ? uniqueSlug(product.slug, brandProductSlugs(db, brandId), "product") : product.slug;
+
     db.products.push({
       ...product,
       id: productId,
       projectId: copyProjectId,
+      slug,
       categoryId: product.categoryId ? (categoryIds.get(product.categoryId) ?? null) : null,
       thumbnailKey,
     });

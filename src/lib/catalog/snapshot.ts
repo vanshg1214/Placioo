@@ -28,13 +28,23 @@ export interface SharedProduct {
   viewer: ViewerLook;
 }
 
+/** The brand a collection belongs to. Public pages always show its CURRENT name and address. */
+export interface SnapshotBrand {
+  slug: string;
+  name: string;
+}
+
 export interface ShareSnapshot {
   version: 2;
   site: {
+    /** The collection's address within the brand. */
     slug: string;
+    /** The collection's name. */
     name: string;
     publishedAt: string;
     arLabel: string;
+    /** Links are built from the brand's address: `/p/<brand>/<product>`. */
+    brand: SnapshotBrand;
   };
   /** The catalogue page, or null when the owner hasn't turned one on. */
   catalogue: (Omit<CatalogueSettings, "enabled" | "productOrder"> & { productIds: string[] }) | null;
@@ -51,13 +61,31 @@ export interface ProductPublication {
   viewer: ViewerLook;
 }
 
+/** A brand and its live collections: what the brand page shows. */
+export interface BrandSite {
+  brand: SnapshotBrand & { description: string };
+  collections: ShareSnapshot[];
+}
+
 export interface SnapshotInput {
   slug: string;
   projectName: string;
+  brand: SnapshotBrand;
   config: CatalogConfig;
   products: readonly Product[];
   publications: ReadonlyMap<string, ProductPublication>;
   publishedAt: string;
+  /** Product addresses live in the brand's other collections; a clash gets a distinct address. */
+  takenProductSlugs?: ReadonlySet<string>;
+}
+
+/** A product's public address: its own, or (if another collection of the brand uses it) one ending in the collection's. */
+function publicProductSlug(slug: string, collectionSlug: string, taken: Set<string>): string {
+  let candidate = slug;
+  if (taken.has(candidate)) candidate = `${slug}-${collectionSlug}`.slice(0, 120).replace(/-+$/g, "");
+  for (let n = 2; taken.has(candidate); n++) candidate = `${slug}-${collectionSlug}-${n}`.slice(0, 120);
+  taken.add(candidate);
+  return candidate;
 }
 
 /** The products that get public links: Active, with a 3D model, and not hidden by the owner. */
@@ -77,6 +105,7 @@ export function orderCatalogue(sharedIds: readonly string[], productOrder: reado
 
 export function buildSnapshot(input: SnapshotInput): ShareSnapshot {
   const { config, publications } = input;
+  const taken = new Set(input.takenProductSlugs ?? []);
 
   const products: SharedProduct[] = selectSharedProducts(input.products, config.hiddenProducts).flatMap((product) => {
     const publication = publications.get(product.id);
@@ -84,7 +113,7 @@ export function buildSnapshot(input: SnapshotInput): ShareSnapshot {
     return [
       {
         id: product.id,
-        slug: product.slug,
+        slug: publicProductSlug(product.slug, input.slug, taken),
         name: product.name,
         description: product.description,
         price: product.price,
@@ -101,14 +130,26 @@ export function buildSnapshot(input: SnapshotInput): ShareSnapshot {
   const { enabled, productOrder, ...catalogue } = config.catalogue;
   return {
     version: CATALOG_CONFIG_VERSION,
-    site: { slug: input.slug, name: input.projectName, publishedAt: input.publishedAt, arLabel: config.arLabel },
+    site: {
+      slug: input.slug,
+      name: input.projectName,
+      publishedAt: input.publishedAt,
+      arLabel: config.arLabel,
+      brand: { slug: input.brand.slug, name: input.brand.name },
+    },
     catalogue: enabled ? { ...catalogue, productIds: orderCatalogue(products.map((p) => p.id), productOrder) } : null,
     products,
   };
 }
 
 export function findSharedProduct(snapshot: ShareSnapshot, slug: string): SharedProduct | undefined {
-  return snapshot.products.find((product) => product.slug === slug);
+  const wanted = slug.toLowerCase();
+  return snapshot.products.find((product) => product.slug === wanted);
+}
+
+/** The same snapshot under the brand's current name and address (they can change after publishing). */
+export function withBrand(snapshot: ShareSnapshot, brand: SnapshotBrand): ShareSnapshot {
+  return { ...snapshot, site: { ...snapshot.site, brand: { slug: brand.slug, name: brand.name } } };
 }
 
 // --- Reading a snapshot back ---------------------------------------------------
@@ -210,8 +251,45 @@ export function parseSnapshot(input: unknown): ShareSnapshot | null {
       name: str(site.name, slug).slice(0, 120),
       publishedAt: str(site.publishedAt),
       arLabel: str(site.arLabel, "View in your room").slice(0, 30) || "View in your room",
+      brand: snapshotBrand(site.brand),
     },
     catalogue,
     products,
   };
+}
+
+function snapshotBrand(value: unknown): SnapshotBrand {
+  const brand = parseBrand(value);
+  return brand ? { slug: brand.slug, name: brand.name } : { slug: "", name: "" };
+}
+
+function parseBrand(value: unknown): (SnapshotBrand & { description: string }) | null {
+  const b = obj(value);
+  const slug = str(b.slug).toLowerCase();
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return null;
+  return { slug, name: str(b.name, slug).slice(0, 120), description: str(b.description).slice(0, 500) };
+}
+
+/**
+ * Validates what the database returns for one live collection of a brand:
+ * `{ brand, collection }`. The brand's current name and address replace those
+ * frozen in the snapshot. Null means "nothing to show".
+ */
+export function parseBrandCollection(input: unknown): ShareSnapshot | null {
+  const root = obj(input);
+  const brand = parseBrand(root.brand);
+  const snapshot = parseSnapshot(root.collection);
+  return brand && snapshot ? withBrand(snapshot, brand) : null;
+}
+
+/** Validates a brand with its live collections: `{ brand, collections: [...] }`. */
+export function parseBrandSite(input: unknown): BrandSite | null {
+  const root = obj(input);
+  const brand = parseBrand(root.brand);
+  if (!brand) return null;
+  const collections = (Array.isArray(root.collections) ? root.collections : []).flatMap((raw) => {
+    const snapshot = parseSnapshot(raw);
+    return snapshot ? [withBrand(snapshot, brand)] : [];
+  });
+  return { brand, collections };
 }

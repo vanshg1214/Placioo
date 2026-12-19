@@ -1,12 +1,12 @@
 import { RESERVED_SLUGS, validateSiteSlug } from "@/lib/catalog/slug";
-import { LOCAL_URL_PREFIX, type ShareSnapshot } from "@/lib/catalog/snapshot";
+import { LOCAL_URL_PREFIX, findSharedProduct, withBrand, type ShareSnapshot } from "@/lib/catalog/snapshot";
 import { AppError } from "@/lib/errors";
 import { publishedPaths } from "@/lib/storage/paths";
 import type { PublishRepository, PublishedSite, SlugStatus } from "../types";
 import { blobUrl, forgetBlobUrls, getDefaultBlobStore, type BlobStore } from "./blob-store";
 import { findOwnedProduct, findOwnedProject, requireUserId } from "./guards";
 import { blobKey } from "./project-content";
-import { readDb, updateDb, type LocalSiteRecord } from "./store";
+import { readDb, updateDb, type LocalDatabase, type LocalSiteRecord } from "./store";
 
 const toSite = (record: LocalSiteRecord): PublishedSite => ({
   projectId: record.projectId,
@@ -42,6 +42,28 @@ export async function resolveLocalSnapshotUrls(snapshot: ShareSnapshot, blobs: B
   return { ...snapshot, products: products.filter((product) => product.model.url !== "") };
 }
 
+const brandIdOf = (db: LocalDatabase, projectId: string) => db.projects.find((p) => p.id === projectId)?.brandId;
+
+/** Another collection of the same brand already uses this collection address. */
+function collectionSlugTaken(db: LocalDatabase, slug: string, projectId: string): boolean {
+  const brandId = brandIdOf(db, projectId);
+  return db.sites.some((s) => s.slug === slug && s.projectId !== projectId && brandIdOf(db, s.projectId) === brandId);
+}
+
+/**
+ * What the public may see of a brand: the brand and its live collections. Like
+ * the database, nothing is served for a suspended owner or a taken-down collection.
+ */
+function liveBrand(db: LocalDatabase, brandSlug: string) {
+  const brand = db.brands.find((b) => b.slug === brandSlug.toLowerCase());
+  if (!brand || db.users.find((u) => u.id === brand.userId)?.status === "suspended") return null;
+  const sites = db.sites
+    .filter((s) => s.isPublished && !s.takenDownAt && s.snapshot && brandIdOf(db, s.projectId) === brand.id)
+    .toSorted((a, b) => a.publishedAt.localeCompare(b.publishedAt));
+  const snapshots = sites.map((site) => withBrand(structuredClone(site.snapshot!), brand));
+  return { brand, snapshots };
+}
+
 export function createLocalPublish(blobs: BlobStore = getDefaultBlobStore()): PublishRepository {
   const extensionOf = (key: string, fallback: string) => key.split(".").pop() ?? fallback;
 
@@ -65,8 +87,16 @@ export function createLocalPublish(blobs: BlobStore = getDefaultBlobStore()): Pu
       findOwnedProject(db, projectId);
       const problem = validateSiteSlug(slug);
       if (problem) return RESERVED_SLUGS.includes(slug) ? "reserved" : "invalid";
-      // Addresses are global: another project (of any user) holding it makes it taken.
-      return db.sites.some((s) => s.slug === slug && s.projectId !== projectId) ? "taken" : "available";
+      // A collection's address is unique within its brand.
+      return collectionSlugTaken(db, slug, projectId) ? "taken" : "available";
+    },
+
+    async brandProductSlugs(projectId) {
+      const db = readDb();
+      const project = findOwnedProject(db, projectId);
+      return db.sites
+        .filter((s) => s.projectId !== projectId && s.isPublished && s.snapshot && brandIdOf(db, s.projectId) === project.brandId)
+        .flatMap((s) => s.snapshot!.products.map((product) => ({ slug: product.slug, collection: s.snapshot!.site.name })));
     },
 
     async stageProduct(projectId, version, productId) {
@@ -114,8 +144,8 @@ export function createLocalPublish(blobs: BlobStore = getDefaultBlobStore()): Pu
       const site = updateDb((db) => {
         const userId = requireUserId(db);
         findOwnedProject(db, projectId);
-        if (db.sites.some((s) => s.slug === slug && s.projectId !== projectId)) {
-          throw new AppError("conflict", "That address was just taken. Please choose another.");
+        if (collectionSlugTaken(db, slug, projectId)) {
+          throw new AppError("conflict", "Another collection of this brand just took that address. Please try again.");
         }
 
         const now = new Date().toISOString();
@@ -147,7 +177,7 @@ export function createLocalPublish(blobs: BlobStore = getDefaultBlobStore()): Pu
       const keys = updateDb((db) => {
         findOwnedProject(db, projectId);
         const site = db.sites.find((s) => s.projectId === projectId);
-        if (!site) throw new AppError("not_found", "This project isn't published.");
+        if (!site) throw new AppError("not_found", "This collection has no links.");
 
         const removed = site.assetKeys;
         site.isPublished = false;
@@ -161,12 +191,25 @@ export function createLocalPublish(blobs: BlobStore = getDefaultBlobStore()): Pu
       await blobs.remove(keys);
     },
 
-    async getSnapshotBySlug(slug) {
-      const db = readDb();
-      const site = db.sites.find((s) => s.slug === slug.toLowerCase() && s.isPublished && !s.takenDownAt);
-      // Like the database: a suspended owner's sites are offline.
-      if (site && db.users.find((u) => u.id === site.userId)?.status === "suspended") return null;
-      return site?.snapshot ? resolveLocalSnapshotUrls(structuredClone(site.snapshot), blobs) : null;
+    async getBrandProduct(brandSlug, productSlug) {
+      // The most recently published collection wins if two ever share a product address.
+      const found = liveBrand(readDb(), brandSlug)?.snapshots.findLast((snapshot) => findSharedProduct(snapshot, productSlug));
+      return found ? resolveLocalSnapshotUrls(found, blobs) : null;
+    },
+
+    async getBrandCollection(brandSlug, collectionSlug) {
+      const found = liveBrand(readDb(), brandSlug)?.snapshots.find((snapshot) => snapshot.site.slug === collectionSlug.toLowerCase());
+      return found ? resolveLocalSnapshotUrls(found, blobs) : null;
+    },
+
+    async getBrandSite(brandSlug) {
+      const live = liveBrand(readDb(), brandSlug);
+      if (!live) return null;
+      const { slug, name, description } = live.brand;
+      return {
+        brand: { slug, name, description },
+        collections: await Promise.all(live.snapshots.map((snapshot) => resolveLocalSnapshotUrls(snapshot, blobs))),
+      };
     },
   };
 }

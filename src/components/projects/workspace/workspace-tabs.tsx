@@ -6,9 +6,9 @@ import { usePathname } from "next/navigation";
 import { ROUTES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
-interface TabDefinition {
+export interface TabDefinition {
   label: string;
-  /** Path segment under /projects/[id]. Empty string = overview. */
+  /** Path segment under the section's base path. Empty string = its first page. */
   segment: string;
   /** Delivery phase that unlocks the tab; tabs with a phase are not navigable yet. */
   availableIn?: string;
@@ -27,13 +27,17 @@ const TAB_BASE =
   "relative -mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium whitespace-nowrap outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export function WorkspaceTabs({ projectId }: { projectId: string }) {
+  return <SectionTabs base={ROUTES.project(projectId)} tabs={TABS} label="Collection sections" />;
+}
+
+/** Underlined tabs for the pages of one brand or collection. */
+export function SectionTabs({ base, tabs, label }: { base: string; tabs: readonly TabDefinition[]; label: string }) {
   const pathname = usePathname();
-  const base = ROUTES.project(projectId);
 
   return (
-    <nav aria-label="Project sections" className="-mx-4 overflow-x-auto overflow-y-hidden border-b px-4 pb-px sm:mx-0 sm:px-0">
+    <nav aria-label={label} className="-mx-4 overflow-x-auto overflow-y-hidden border-b px-4 pb-px sm:mx-0 sm:px-0">
       <ul className="flex gap-1">
-        {TABS.map((tab) => {
+        {tabs.map((tab) => {
           const href = tab.segment ? `${base}/${tab.segment}` : base;
 
           if (tab.availableIn) {

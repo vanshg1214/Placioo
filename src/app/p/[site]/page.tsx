@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 
-import { PublicCataloguePage } from "@/components/share/public/catalogue-page";
-import { getPublishedSnapshot, shareMetadata } from "@/lib/share/server";
+import { PublicBrandPage } from "@/components/share/public/brand-page";
+import { brandMetadata, getBrandSite } from "@/lib/share/server";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: PageProps<"/p/[site]">): Promise<Metadata> {
   const { site } = await params;
-  return shareMetadata(site);
+  return brandMetadata(site);
 }
 
-/** The optional catalogue page of a project (only when the owner made one). */
-export default async function CatalogueRoute({ params }: PageProps<"/p/[site]">) {
+/** A brand's page: its live collections and their products. */
+export default async function BrandRoute({ params }: PageProps<"/p/[site]">) {
   const { site } = await params;
-  const initial = await getPublishedSnapshot(site);
-  return <PublicCataloguePage site={site.toLowerCase()} initial={initial} />;
+  const initial = await getBrandSite(site);
+  return <PublicBrandPage brand={site.toLowerCase()} initial={initial} />;
 }

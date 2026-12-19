@@ -3,7 +3,7 @@ import { arSourceHash } from "@/lib/ar/source-hash";
 import type { ArPlacement } from "@/lib/ar/schema";
 import { usdzConverter } from "@/lib/ar/usdz";
 import { createDefaultCatalogConfig } from "@/lib/catalog/schema";
-import { validateSiteSlug } from "@/lib/catalog/slug";
+import { SITE_SLUG_MAX, suggestSiteSlug } from "@/lib/catalog/slug";
 import { buildSnapshot, selectSharedProducts, type ProductPublication } from "@/lib/catalog/snapshot";
 import { viewerLookFrom } from "@/lib/catalog/viewer-look";
 import type { DataBackend, PublishedSite, UsdzConverter } from "@/lib/data/types";
@@ -17,12 +17,11 @@ export type PublishStep =
   | { step: "copying"; current: number; total: number; productName: string }
   | { step: "going-live" };
 
-type PublishBackend = Pick<DataBackend, "projects" | "products" | "appearances" | "ar" | "catalog" | "publish">;
+type PublishBackend = Pick<DataBackend, "brands" | "projects" | "products" | "appearances" | "ar" | "catalog" | "publish">;
 
 interface PublishOptions {
   backend: PublishBackend;
   projectId: string;
-  slug: string;
   onStep?: (step: PublishStep) => void;
   /** Injectable so tests don't need a network (reads a model URL into bytes). */
   readBytes?: (url: string) => Promise<Uint8Array>;
@@ -31,16 +30,26 @@ interface PublishOptions {
   now?: () => Date;
 }
 
-const SLUG_PROBLEMS: Record<string, string> = {
-  taken: "That address is already used by someone else. Please choose a different one.",
-  reserved: "That address is reserved. Please choose another.",
-  invalid: "That address isn't valid. Use lowercase letters, numbers and single hyphens.",
-};
+/**
+ * The collection's part of its address (used for its catalogue page): kept once
+ * chosen, otherwise made from its name and unique within the brand.
+ */
+async function collectionSlug(backend: PublishBackend, projectId: string, name: string, current: string | undefined): Promise<string> {
+  if (current) return current;
+  const base = suggestSiteSlug(name);
+  for (let n = 1; n <= 50; n++) {
+    const suffix = n === 1 ? "" : `-${n}`;
+    const candidate = `${base.slice(0, SITE_SLUG_MAX - suffix.length).replace(/-+$/g, "")}${suffix}`;
+    if ((await backend.publish.checkSlug(candidate, projectId)) === "available") return candidate;
+  }
+  throw new AppError("conflict", "Couldn't find a free address for this collection. Rename it and try again.");
+}
 
 /**
- * Publishes a project's shared products: their links, embeds and (if turned on) the catalogue.
+ * Publishes a collection's shared products: their links, embeds and (if turned on) the catalogue.
+ * Links use the brand's address: `/p/<brand>/<product>`.
  *
- *  1. Checks the address and that something can actually go live.
+ *  1. Checks that something can actually go live.
  *  2. Makes sure each product has an up-to-date AR-ready model (it is what
  *     visitors see AND launch in AR, with the owner's size and material edits).
  *  3. Copies the public files into public storage, and makes the iPhone AR file.
@@ -53,16 +62,12 @@ const SLUG_PROBLEMS: Record<string, string> = {
 export async function publishProject({
   backend,
   projectId,
-  slug,
   onStep,
   readBytes,
   makeUsdz = usdzConverter,
   now = () => new Date(),
 }: PublishOptions): Promise<PublishedSite> {
   onStep?.({ step: "checking" });
-
-  const problem = validateSiteSlug(slug);
-  if (problem) throw new AppError("conflict", problem);
 
   // Sharing settings own the project's public folder id, so they must exist before anything is copied.
   let config = await backend.catalog.getConfig(projectId);
@@ -76,10 +81,12 @@ export async function publishProject({
     backend.products.list(projectId),
     backend.publish.getSite(projectId),
   ]);
-  if (!project) throw new AppError("not_found", "This project no longer exists.");
+  if (!project) throw new AppError("not_found", "This collection no longer exists.");
+  const brand = await backend.brands.get(project.brandId);
+  if (!brand) throw new AppError("not_found", "This collection's brand no longer exists.");
 
-  const status = await backend.publish.checkSlug(slug, projectId);
-  if (status !== "available") throw new AppError("conflict", SLUG_PROBLEMS[status] ?? SLUG_PROBLEMS.invalid);
+  const slug = await collectionSlug(backend, projectId, project.name, site?.slug);
+  const elsewhere = await backend.publish.brandProductSlugs(projectId);
 
   const live = selectSharedProducts(products, config.hiddenProducts);
   if (live.length === 0) {
@@ -130,6 +137,8 @@ export async function publishProject({
     const snapshot = buildSnapshot({
       slug,
       projectName: project.name,
+      brand: { slug: brand.slug, name: brand.name },
+      takenProductSlugs: new Set(elsewhere.map((entry) => entry.slug)),
       config,
       products,
       publications,

@@ -13,6 +13,7 @@ import type { StorageClient } from "./storage";
 interface ProjectSummaryRow {
   id: string;
   user_id: string;
+  brand_id: string;
   name: string;
   slug: string;
   description: string;
@@ -32,12 +33,13 @@ interface ActivityRow {
 }
 
 const SUMMARY_COLUMNS =
-  "id,user_id,name,slug,description,thumbnail_path,status,model_count,created_at,updated_at";
+  "id,user_id,brand_id,name,slug,description,thumbnail_path,status,model_count,created_at,updated_at";
 
 function toProject(row: ProjectSummaryRow, thumbnailUrl: string | null): Project {
   return {
     id: row.id,
     userId: row.user_id,
+    brandId: row.brand_id,
     name: row.name,
     slug: row.slug,
     description: row.description,
@@ -117,7 +119,7 @@ export function createSupabaseProjects(storage: StorageClient): ProjectRepositor
 
   async function requireSummary(id: string): Promise<Project> {
     const project = await fetchSummary(id);
-    if (!project) throw new AppError("not_found", "This project no longer exists.");
+    if (!project) throw new AppError("not_found", "This collection no longer exists.");
     return project;
   }
 
@@ -134,12 +136,12 @@ export function createSupabaseProjects(storage: StorageClient): ProjectRepositor
 
     get: fetchSummary,
 
-    async create({ name, description }) {
+    async create({ brandId, name, description }) {
       const userId = await currentUserId(supabase);
       // `slug` is generated and de-duplicated by a database trigger.
       const { data, error } = await supabase
         .from("projects")
-        .insert({ user_id: userId, name, description })
+        .insert({ user_id: userId, brand_id: brandId, name, description })
         .select("id")
         .single<{ id: string }>();
       if (error) throw toAppError(error);

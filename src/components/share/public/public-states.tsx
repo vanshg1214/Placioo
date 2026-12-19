@@ -10,11 +10,11 @@ export function PublicLoading() {
   );
 }
 
-export function PublicNotFound({ local }: { local?: boolean }) {
+export function PublicNotFound({ local, title = "This product isn’t available" }: { local?: boolean; title?: string }) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-white p-8 text-center text-[#18181b]">
       <div className="max-w-sm">
-        <h1 className="text-xl font-semibold tracking-tight">This product isn&apos;t available</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-2 text-sm leading-relaxed text-[#52525b]">
           The link may be mistyped, or the owner has stopped sharing it.
           {local && " In local development mode, shared links only open in the browser that published them."}

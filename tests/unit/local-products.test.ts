@@ -1,3 +1,4 @@
+import { brandId } from "./helpers/brand";
 import { describe, expect, it } from "vitest";
 
 import { createLocalAuth } from "@/lib/data/local/auth";
@@ -40,7 +41,7 @@ async function setup() {
   const products = createLocalProducts(blobs);
   const categories = createLocalCategories();
   await auth.signUp(alex);
-  const project = await projects.create({ name: "Furniture", description: "" });
+  const project = await projects.create({ brandId: await brandId(), name: "Furniture", description: "" });
   return { blobs, auth, projects, products, categories, project };
 }
 
@@ -219,7 +220,7 @@ describe("local categories", () => {
 
   it("refuses a category from another project", async () => {
     const { categories, products, projects, project } = await setup();
-    const other = await projects.create({ name: "Other", description: "" });
+    const other = await projects.create({ brandId: await brandId(), name: "Other", description: "" });
     const foreign = await categories.create(other.id, "Foreign");
 
     const error = await products

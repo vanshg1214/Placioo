@@ -5,7 +5,8 @@ import { useMemo } from "react";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { getBackend } from "@/lib/data";
-import type { CreateProjectInput, UpdateProjectInput } from "@/lib/schemas/project";
+import type { NewProjectInput } from "@/lib/data/types";
+import type { UpdateProjectInput } from "@/lib/schemas/project";
 import { computeDashboardStats } from "@/lib/stats";
 
 const keys = {
@@ -68,7 +69,7 @@ export function useCreateProject() {
   const repo = useRepo();
   const invalidate = useInvalidateProjects();
   return useMutation({
-    mutationFn: (input: CreateProjectInput) => repo.create(input),
+    mutationFn: (input: NewProjectInput) => repo.create(input),
     onSuccess: invalidate,
   });
 }

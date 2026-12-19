@@ -5,7 +5,7 @@ import { uniqueSlug } from "@/lib/utils/slug";
 import type { ModelAsset, Product, ProductImage } from "@/types/domain";
 import type { ModelUpload, ProductRepository } from "../types";
 import { blobUrl, forgetBlobUrls, getDefaultBlobStore, type BlobStore } from "./blob-store";
-import { findOwnedProduct, findOwnedProject, requireUserId } from "./guards";
+import { brandProductSlugs, findOwnedProduct, findOwnedProject, requireUserId } from "./guards";
 import { blobKey } from "./project-content";
 import {
   newId,
@@ -123,7 +123,11 @@ export function createLocalProducts(blobs: BlobStore = getDefaultBlobStore()): P
 
       try {
         updateDb((fresh) => {
-          const taken = new Set(fresh.products.filter((p) => p.projectId === projectId).map((p) => p.slug));
+          // Product links are /p/<brand>/<product>, so the address must be free in the whole brand.
+          const brandId = fresh.projects.find((p) => p.id === projectId)?.brandId;
+          const taken = brandId
+            ? brandProductSlugs(fresh, brandId)
+            : new Set(fresh.products.filter((p) => p.projectId === projectId).map((p) => p.slug));
           const now = new Date().toISOString();
 
           fresh.products.push({

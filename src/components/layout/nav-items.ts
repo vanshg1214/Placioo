@@ -1,6 +1,6 @@
 import {
   Box,
-  FolderKanban,
+  Building2,
   LayoutDashboard,
   Settings,
   Share2,
@@ -26,7 +26,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: "Workspace",
     items: [
       { label: "Overview", href: ROUTES.overview, icon: LayoutDashboard },
-      { label: "Projects", href: ROUTES.projects, icon: FolderKanban },
+      { label: "Brands", href: ROUTES.brands, icon: Building2 },
       { label: "3D Models", href: ROUTES.models, icon: Box },
     ],
   },
@@ -45,5 +45,7 @@ export const SETTINGS_NAV_ITEM: NavItem = { label: "Settings", href: ROUTES.sett
 export const ADMIN_NAV_ITEM: NavItem = { label: "Admin", href: ROUTES.admin, icon: ShieldCheck };
 
 export function isNavActive(pathname: string, href: string): boolean {
+  // Collections live inside brands.
+  if (href === ROUTES.brands && pathname.startsWith(`${ROUTES.projects}/`)) return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }

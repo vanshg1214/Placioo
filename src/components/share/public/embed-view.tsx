@@ -10,7 +10,8 @@ import { findSharedProduct, type ShareSnapshot } from "@/lib/catalog/snapshot";
 import { PublicLoading } from "./public-states";
 import { publicThemeStyle } from "./public-theme";
 import { useSharedViewer } from "./shared-viewer";
-import { usePublicSnapshot } from "./use-public-snapshot";
+import { getBackend } from "@/lib/data";
+import { usePublicData } from "./use-public-snapshot";
 
 export interface EmbedOptions {
   /** Show the AR button inside the viewer. */
@@ -26,17 +27,17 @@ export interface EmbedOptions {
  * Its AR button opens the phone's AR app directly (computers get a QR code).
  */
 export function EmbedView({
-  site,
+  brand,
   productSlug,
   initial,
   options,
 }: {
-  site: string;
+  brand: string;
   productSlug: string;
   initial: ShareSnapshot | null | undefined;
   options: EmbedOptions;
 }) {
-  const snapshot = usePublicSnapshot(site, initial);
+  const snapshot = usePublicData(["product", brand, productSlug], initial, () => getBackend().publish.getBrandProduct(brand, productSlug));
   if (snapshot === undefined) return <PublicLoading />;
   const product = snapshot && findSharedProduct(snapshot, productSlug);
   if (!snapshot || !product) {

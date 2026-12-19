@@ -98,7 +98,7 @@ function shared(id: string, name: string, overrides: Partial<SharedProduct> = {}
 describe("catalogue HTML download", () => {
   const snapshot: ShareSnapshot = {
     version: 2,
-    site: { slug: "bath-co", name: "Bath Co", publishedAt: "2026-12-15T00:00:00Z", arLabel: "See it in your room" },
+    site: { slug: "bathroom", name: "Bathroom", publishedAt: "2026-12-15T00:00:00Z", arLabel: "See it in your room", brand: { slug: "bath-co", name: "Bath Co" } },
     catalogue: {
       heading: "Our <bathroom> range",
       intro: "Made to last.",

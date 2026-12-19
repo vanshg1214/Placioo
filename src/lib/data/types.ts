@@ -16,6 +16,7 @@ import type {
   AccountStatus,
   ActivityEntry,
   AppUser,
+  Brand,
   Category,
   ArModelInfo,
   ModelFormat,
@@ -31,6 +32,8 @@ import type { ArConfig } from "@/lib/ar/schema";
 import type { CatalogConfig } from "@/lib/catalog/schema";
 import type { ShareSnapshot } from "@/lib/catalog/snapshot";
 import type { CreateProjectInput, UpdateProjectInput } from "@/lib/schemas/project";
+import type { CreateBrandInput, UpdateBrandInput } from "@/lib/schemas/brand";
+import type { BrandSite } from "@/lib/catalog/snapshot";
 import type { LoginInput } from "@/lib/schemas/auth";
 
 /**
@@ -99,11 +102,31 @@ export interface AdminRepository {
   restoreSite(siteId: string): Promise<void>;
 }
 
+/**
+ * Client brands. A brand owns the public address of its links and groups its
+ * collections. Deleting a brand is refused while it still has collections
+ * (delete those first, so their files are removed too).
+ */
+export interface BrandRepository {
+  /** All brands of the signed-in user, alphabetically. */
+  list(): Promise<Brand[]>;
+  get(id: string): Promise<Brand | null>;
+  create(input: CreateBrandInput): Promise<Brand>;
+  /** Changing the address changes every link of the brand (old links stop working). */
+  update(id: string, input: UpdateBrandInput): Promise<Brand>;
+  remove(id: string): Promise<void>;
+  /** Is this address free (for `brandId`, when renaming)? Brand addresses are unique on the platform. */
+  checkSlug(slug: string, brandId?: string): Promise<SlugStatus>;
+}
+
+/** A new collection: its details and the brand it belongs to. */
+export type NewProjectInput = CreateProjectInput & { brandId: string };
+
 export interface ProjectRepository {
-  /** All projects of the signed-in user, most recently updated first. */
+  /** All collections of the signed-in user (every brand), most recently updated first. */
   list(): Promise<Project[]>;
   get(id: string): Promise<Project | null>;
-  create(input: CreateProjectInput): Promise<Project>;
+  create(input: NewProjectInput): Promise<Project>;
   update(id: string, input: UpdateProjectInput): Promise<Project>;
   duplicate(id: string): Promise<Project>;
   remove(id: string): Promise<void>;
@@ -227,6 +250,7 @@ export type SlugStatus = "available" | "taken" | "reserved" | "invalid";
 
 export interface PublishedSite {
   projectId: string;
+  /** The collection's part of its address, unique within the brand. */
   slug: string;
   isPublished: boolean;
   /** Increases with every publish. 0 means never published. */
@@ -255,9 +279,15 @@ export type UsdzConverter = (glb: Uint8Array) => Promise<Uint8Array>;
  * `lib/publish/publish.ts`; this contract is only the storage-specific part.
  */
 export interface PublishRepository {
-  /** The project's site (published or not), or null if it never was published. */
+  /** The collection's site (published or not), or null if it never was published. */
   getSite(projectId: string): Promise<PublishedSite | null>;
+  /** Is this collection address free within the collection's brand? */
   checkSlug(slug: string, projectId: string): Promise<SlugStatus>;
+  /**
+   * Product addresses already live in the brand's OTHER collections. Product links
+   * are `/p/<brand>/<product>`, so a product address must be unique in the brand.
+   */
+  brandProductSlugs(projectId: string): Promise<{ slug: string; collection: string }[]>;
   /** Copies one product's AR-ready model and poster into public storage for `version`. */
   stageProduct(projectId: string, version: number, productId: string): Promise<StagedProduct>;
   /** Converts the product's AR-ready model to USDZ and stores it publicly for `version`. */
@@ -276,13 +306,19 @@ export interface PublishRepository {
   discard(paths: string[]): Promise<void>;
   /** Takes the site offline: its files are deleted and its address no longer serves anything. */
   unpublish(projectId: string): Promise<void>;
-  /** The snapshot of a published site. Used by the public page in local mode. */
-  getSnapshotBySlug(slug: string): Promise<ShareSnapshot | null>;
+  // Public reads (used by public pages in local mode, and by the owner's previews).
+  /** The live collection of the brand that shares this product, or null. */
+  getBrandProduct(brandSlug: string, productSlug: string): Promise<ShareSnapshot | null>;
+  /** One live collection of the brand, or null. */
+  getBrandCollection(brandSlug: string, collectionSlug: string): Promise<ShareSnapshot | null>;
+  /** The brand and all its live collections, or null if the brand doesn't exist or is offline. */
+  getBrandSite(brandSlug: string): Promise<BrandSite | null>;
 }
 
 export interface DataBackend {
   readonly kind: "supabase" | "local";
   readonly auth: AuthService;
+  readonly brands: BrandRepository;
   readonly projects: ProjectRepository;
   readonly products: ProductRepository;
   readonly categories: CategoryRepository;

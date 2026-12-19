@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, FileEdit, FolderKanban, Globe } from "lucide-react";
+import { Box, Building2, FolderKanban, Globe } from "lucide-react";
 import Link from "next/link";
 
 import { PageHeader } from "@/components/layout/page-header";
@@ -9,6 +9,7 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { CreateProjectButton } from "@/components/projects/create-project-button";
 import { ProjectGrid, ProjectGridSkeleton } from "@/components/projects/project-grid";
 import { Button } from "@/components/ui/button";
+import { useBrands } from "@/hooks/use-brands";
 import { useDashboardStats, useProjects } from "@/hooks/use-projects";
 import { ROUTES } from "@/lib/constants";
 import { Onboarding } from "./onboarding";
@@ -21,6 +22,7 @@ export function OverviewView() {
   const { user } = useAuth();
   const projects = useProjects();
   const stats = useDashboardStats();
+  const brands = useBrands();
 
   const firstName = user?.fullName?.split(" ")[0];
   const isFirstTime = projects.isSuccess && projects.data.length === 0;
@@ -29,7 +31,7 @@ export function OverviewView() {
     <div className="space-y-8">
       <PageHeader
         title={firstName ? `Welcome back, ${firstName}` : "Overview"}
-        description="Your projects, models and shared products at a glance."
+        description="Your brands, collections and shared products at a glance."
         actions={<CreateProjectButton />}
       />
 
@@ -44,24 +46,19 @@ export function OverviewView() {
       ) : (
         <>
           <section aria-label="Statistics" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <StatCard label="Projects" value={stats.data?.totalProjects} icon={FolderKanban} hint="All projects in your workspace" />
+            <StatCard label="Brands" value={brands.data?.length} icon={Building2} hint="Clients in your workspace" />
+            <StatCard label="Collections" value={stats.data?.totalProjects} icon={FolderKanban} hint="Across all brands" />
             <StatCard
               label="3D models"
               value={stats.data?.totalModels}
               icon={Box}
-              hint="Uploaded across all projects"
+              hint="Uploaded across all collections"
             />
             <StatCard
-              label="Projects with live links"
+              label="Live collections"
               value={stats.data?.publishedCatalogs}
               icon={Globe}
               hint="Live at a public link"
-            />
-            <StatCard
-              label="Draft projects"
-              value={stats.data?.draftProjects}
-              icon={FileEdit}
-              hint="Not published yet"
             />
           </section>
 
@@ -71,7 +68,7 @@ export function OverviewView() {
                 <h2 id="recent-projects-heading" className="text-lg font-semibold tracking-[-0.01em]">
                   Recently modified
                 </h2>
-                <Button variant="ghost" size="sm" render={<Link href={ROUTES.projects} />} nativeButton={false}>
+                <Button variant="ghost" size="sm" render={<Link href={ROUTES.brands} />} nativeButton={false}>
                   View all
                 </Button>
               </div>

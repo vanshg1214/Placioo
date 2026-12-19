@@ -1,5 +1,5 @@
 import { RESERVED_SLUGS, validateSiteSlug } from "@/lib/catalog/slug";
-import { parseSnapshot, type ShareSnapshot } from "@/lib/catalog/snapshot";
+import { parseBrandCollection, parseBrandSite, parseSnapshot } from "@/lib/catalog/snapshot";
 import { AppError } from "@/lib/errors";
 import { publishedPaths } from "@/lib/storage/paths";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
@@ -87,9 +87,33 @@ export function createSupabasePublish(storage: StorageClient): PublishRepository
 
     async checkSlug(slug, projectId): Promise<SlugStatus> {
       if (validateSiteSlug(slug)) return RESERVED_SLUGS.includes(slug) ? "reserved" : "invalid";
-      const { data, error } = await supabase.rpc("is_site_slug_available", { p_slug: slug, p_project_id: projectId });
+      // A collection's address is unique within its brand.
+      const { data, error } = await supabase.rpc("is_collection_slug_available", { p_slug: slug, p_project_id: projectId });
       if (error) throw toAppError(error);
       return data === true ? "available" : "taken";
+    },
+
+    async brandProductSlugs(projectId) {
+      const { data: project, error: projectError } = await supabase
+        .from("projects")
+        .select("brand_id")
+        .eq("id", projectId)
+        .maybeSingle<{ brand_id: string }>();
+      if (projectError) throw toAppError(projectError);
+      if (!project) throw new AppError("not_found", "This collection no longer exists.");
+
+      const { data, error } = await supabase
+        .from("published_sites")
+        .select("snapshot")
+        .eq("brand_id", project.brand_id)
+        .eq("is_published", true)
+        .neq("project_id", projectId)
+        .returns<Array<{ snapshot: unknown }>>();
+      if (error) throw toAppError(error);
+      return data.flatMap((row) => {
+        const snapshot = parseSnapshot(row.snapshot);
+        return snapshot ? snapshot.products.map((product) => ({ slug: product.slug, collection: snapshot.site.name })) : [];
+      });
     },
 
     async stageProduct(projectId, version, productId) {
@@ -152,6 +176,12 @@ export function createSupabasePublish(storage: StorageClient): PublishRepository
     async commit(projectId, { slug, snapshot, assetPaths, version }) {
       const userId = await currentUserId();
       const previous = await fetchSite(projectId);
+      const { data: project, error: projectError } = await supabase
+        .from("projects")
+        .select("brand_id")
+        .eq("id", projectId)
+        .single<{ brand_id: string }>();
+      if (projectError) throw toAppError(projectError);
 
       const { data, error } = await supabase
         .from("published_sites")
@@ -159,6 +189,7 @@ export function createSupabasePublish(storage: StorageClient): PublishRepository
           {
             project_id: projectId,
             user_id: userId,
+            brand_id: project.brand_id,
             slug,
             is_published: true,
             snapshot,
@@ -173,7 +204,9 @@ export function createSupabasePublish(storage: StorageClient): PublishRepository
 
       if (error) {
         // Two people publishing the same address at once: the database's unique rule decides.
-        if (error.code === "23505") throw new AppError("conflict", "That address was just taken. Please choose another.", { cause: error });
+        if (error.code === "23505") {
+          throw new AppError("conflict", "Another collection of this brand just took that address. Please try again.", { cause: error });
+        }
         throw toAppError(error);
       }
 
@@ -189,7 +222,7 @@ export function createSupabasePublish(storage: StorageClient): PublishRepository
 
     async unpublish(projectId) {
       const site = await fetchSite(projectId);
-      if (!site) throw new AppError("not_found", "This project isn't published.");
+      if (!site) throw new AppError("not_found", "This collection has no links.");
 
       // The row is kept (it reserves the address for this project) but serves nothing.
       const { error } = await supabase
@@ -202,10 +235,22 @@ export function createSupabasePublish(storage: StorageClient): PublishRepository
       await removePublic(site.asset_paths);
     },
 
-    async getSnapshotBySlug(slug): Promise<ShareSnapshot | null> {
-      const { data, error } = await supabase.rpc("get_published_site", { p_slug: slug });
+    async getBrandProduct(brandSlug, productSlug) {
+      const { data, error } = await supabase.rpc("get_brand_product", { p_brand: brandSlug, p_product: productSlug });
       if (error) throw toAppError(error);
-      return parseSnapshot(data);
+      return parseBrandCollection(data);
+    },
+
+    async getBrandCollection(brandSlug, collectionSlug) {
+      const { data, error } = await supabase.rpc("get_brand_collection", { p_brand: brandSlug, p_collection: collectionSlug });
+      if (error) throw toAppError(error);
+      return parseBrandCollection(data);
+    },
+
+    async getBrandSite(brandSlug) {
+      const { data, error } = await supabase.rpc("get_brand_site", { p_brand: brandSlug });
+      if (error) throw toAppError(error);
+      return parseBrandSite(data);
     },
   };
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { EmbedView } from "@/components/share/public/embed-view";
-import { getPublishedSnapshot } from "@/lib/share/server";
+import { getProductSnapshot } from "@/lib/share/server";
 
 export const dynamic = "force-dynamic";
 
@@ -14,11 +14,11 @@ export const metadata: Metadata = { robots: { index: false, follow: true } };
  */
 export default async function EmbedRoute({ params, searchParams }: PageProps<"/embed/[site]/[product]">) {
   const [{ site, product }, query] = await Promise.all([params, searchParams]);
-  const initial = await getPublishedSnapshot(site);
+  const initial = await getProductSnapshot(site, product);
   return (
     <EmbedView
-      site={site.toLowerCase()}
-      productSlug={product}
+      brand={site.toLowerCase()}
+      productSlug={product.toLowerCase()}
       initial={initial}
       options={{ ar: query.ar !== "0", rotate: query.rotate === "1", transparent: query.bg === "transparent" }}
     />

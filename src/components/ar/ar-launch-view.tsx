@@ -41,7 +41,7 @@ function ArLaunchContent({ productId }: { productId: string }) {
   const [canActivate, setCanActivate] = useState<boolean | null>(null);
 
   const error = product.error ?? config.error ?? arUrl.error;
-  const studioHref = product.data ? ROUTES.productAr(product.data.projectId, productId) : ROUTES.projects;
+  const studioHref = product.data ? ROUTES.productAr(product.data.projectId, productId) : ROUTES.brands;
 
   let body: React.ReactNode;
   if (error) {
@@ -55,8 +55,8 @@ function ArLaunchContent({ productId }: { productId: string }) {
         title="Product not found"
         description="It may have been deleted, or it belongs to a different account."
         action={
-          <Button render={<Link href={ROUTES.projects} />} nativeButton={false}>
-            <ArrowLeft /> Back to projects
+          <Button render={<Link href={ROUTES.brands} />} nativeButton={false}>
+            <ArrowLeft /> Back to brands
           </Button>
         }
       />

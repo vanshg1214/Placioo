@@ -31,7 +31,7 @@ interface ProjectDetailsFormProps {
   onSubmit: (values: CreateProjectInput) => Promise<void>;
 }
 
-/** Shared by Create Project and Project Settings so validation stays identical. */
+/** Shared by New Collection and collection settings so validation stays identical. */
 export function ProjectDetailsForm({
   defaultValues,
   submitLabel,
@@ -69,10 +69,10 @@ export function ProjectDetailsForm({
     <form onSubmit={handleSubmit(submit)} noValidate className="space-y-4">
       {formError && <FormAlert>{formError}</FormAlert>}
 
-      <FormField id={nameId} label="Project name" error={errors.name?.message}>
+      <FormField id={nameId} label="Collection name" error={errors.name?.message}>
         <Input
           {...fieldA11y(nameId, errors.name?.message)}
-          placeholder="e.g. Furniture Collection"
+          placeholder="e.g. Bathroom 2026"
           maxLength={PROJECT_NAME_MAX}
           autoComplete="off"
           autoFocus={autoFocus}
@@ -88,7 +88,7 @@ export function ProjectDetailsForm({
         <Textarea
           {...fieldA11y(descriptionId, errors.description?.message)}
           rows={3}
-          placeholder="What is this project for?"
+          placeholder="What is in this collection?"
           maxLength={PROJECT_DESCRIPTION_MAX}
           {...register("description")}
         />

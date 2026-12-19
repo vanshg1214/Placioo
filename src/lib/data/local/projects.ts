@@ -2,7 +2,7 @@ import { uniqueSlug } from "@/lib/utils/slug";
 import type { ActivityAction, Project } from "@/types/domain";
 import type { ProjectRepository } from "../types";
 import { blobUrl, forgetBlobUrls, getDefaultBlobStore, type BlobStore } from "./blob-store";
-import { findOwnedProject, ownedProjects, requireUserId } from "./guards";
+import { findOwnedBrand, findOwnedProject, ownedProjects, requireUserId } from "./guards";
 import { cloneProjectContent, projectBlobKeys, type BlobCopy } from "./project-content";
 import { newId, readDb, updateDb, type LocalDatabase } from "./store";
 
@@ -26,11 +26,12 @@ function takenSlugs(db: LocalDatabase): Set<string> {
   return new Set(ownedProjects(db).map((p) => p.slug));
 }
 
-function createProjectRecord(db: LocalDatabase, name: string, description: string): Project {
+function createProjectRecord(db: LocalDatabase, brandId: string, name: string, description: string): Project {
   const now = new Date().toISOString();
   return {
     id: newId(),
     userId: requireUserId(db),
+    brandId,
     name,
     slug: uniqueSlug(name, takenSlugs(db)),
     description,
@@ -74,9 +75,10 @@ export function createLocalProjects(blobs: BlobStore = getDefaultBlobStore()): P
       return project ? present(db, project) : null;
     },
 
-    async create({ name, description }) {
+    async create({ brandId, name, description }) {
       const created = updateDb((db) => {
-        const project = createProjectRecord(db, name, description);
+        findOwnedBrand(db, brandId);
+        const project = createProjectRecord(db, brandId, name, description);
         db.projects.push(project);
         logActivity(db, "project.created", project);
         return project;
@@ -103,7 +105,7 @@ export function createLocalProjects(blobs: BlobStore = getDefaultBlobStore()): P
       const { copy, copies } = updateDb((db) => {
         const source = findOwnedProject(db, id);
         const name = `${source.name.slice(0, NAME_MAX - COPY_SUFFIX.length)}${COPY_SUFFIX}`;
-        const created = createProjectRecord(db, name, source.description);
+        const created = createProjectRecord(db, source.brandId, name, source.description);
         db.projects.push(created);
         const fileCopies = cloneProjectContent(db, requireUserId(db), source.id, created.id);
         logActivity(db, "project.duplicated", created);

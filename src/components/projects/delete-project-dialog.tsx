@@ -54,15 +54,15 @@ export function DeleteProjectDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete “{project.name}”?</AlertDialogTitle>
           <AlertDialogDescription>
-            This permanently deletes the project
-            {project.modelCount > 0 ? `, its ${project.modelCount} models` : ""} and its catalog
+            This permanently deletes the collection
+            {project.modelCount > 0 ? `, its ${project.modelCount} models` : ""} its links and its catalogue
             settings. This cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
           <Button variant="destructive" onClick={confirm} disabled={pending} aria-busy={pending}>
-            {pending ? "Deleting…" : "Delete project"}
+            {pending ? "Deleting…" : "Delete collection"}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

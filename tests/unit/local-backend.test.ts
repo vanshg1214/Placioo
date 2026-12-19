@@ -1,3 +1,4 @@
+import { brandId } from "./helpers/brand";
 import { describe, expect, it } from "vitest";
 
 import { createLocalAuth } from "@/lib/data/local/auth";
@@ -66,8 +67,8 @@ describe("local projects", () => {
 
   it("creates projects with unique slugs", async () => {
     const { projects } = await setup();
-    const a = await projects.create({ name: "Furniture Collection", description: "" });
-    const b = await projects.create({ name: "Furniture Collection", description: "" });
+    const a = await projects.create({ brandId: await brandId(), name: "Furniture Collection", description: "" });
+    const b = await projects.create({ brandId: await brandId(), name: "Furniture Collection", description: "" });
     expect(a.slug).toBe("furniture-collection");
     expect(b.slug).toBe("furniture-collection-2");
     expect(a.status).toBe("draft");
@@ -75,9 +76,9 @@ describe("local projects", () => {
 
   it("lists most recently updated first", async () => {
     const { projects } = await setup();
-    const first = await projects.create({ name: "First", description: "" });
+    const first = await projects.create({ brandId: await brandId(), name: "First", description: "" });
     await new Promise((r) => setTimeout(r, 5));
-    await projects.create({ name: "Second", description: "" });
+    await projects.create({ brandId: await brandId(), name: "Second", description: "" });
     await new Promise((r) => setTimeout(r, 5));
     await projects.update(first.id, { description: "touched" });
 
@@ -87,7 +88,7 @@ describe("local projects", () => {
 
   it("renames, keeps the slug stable and logs activity", async () => {
     const { projects } = await setup();
-    const created = await projects.create({ name: "Old name", description: "" });
+    const created = await projects.create({ brandId: await brandId(), name: "Old name", description: "" });
     const renamed = await projects.update(created.id, { name: "New name" });
 
     expect(renamed.name).toBe("New name");
@@ -98,7 +99,7 @@ describe("local projects", () => {
 
   it("duplicates as a draft copy", async () => {
     const { projects } = await setup();
-    const source = await projects.create({ name: "Shop", description: "desc" });
+    const source = await projects.create({ brandId: await brandId(), name: "Shop", description: "desc" });
     const copy = await projects.duplicate(source.id);
 
     expect(copy.id).not.toBe(source.id);
@@ -110,7 +111,7 @@ describe("local projects", () => {
 
   it("deletes a project but keeps its activity entry", async () => {
     const { projects } = await setup();
-    const created = await projects.create({ name: "Temp", description: "" });
+    const created = await projects.create({ brandId: await brandId(), name: "Temp", description: "" });
     await projects.remove(created.id);
 
     expect(await projects.get(created.id)).toBeNull();
@@ -126,8 +127,8 @@ describe("local projects", () => {
 
   it("isolates data between users", async () => {
     const { auth, projects } = await setup();
-    const mine = await projects.create({ name: "Alex only", description: "" });
-    await projects.remove((await projects.create({ name: "Gone", description: "" })).id);
+    const mine = await projects.create({ brandId: await brandId(), name: "Alex only", description: "" });
+    await projects.remove((await projects.create({ brandId: await brandId(), name: "Gone", description: "" })).id);
 
     await auth.signOut();
     await auth.signUp(sam);

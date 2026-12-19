@@ -39,7 +39,10 @@ export interface AdminAccount {
 
 export interface AdminSiteSummary {
   id: string;
+  /** The collection's part of the address. */
   slug: string;
+  /** The brand's address (the public page is /p/<brandSlug>/collections/<slug>). */
+  brandSlug: string | null;
   isPublished: boolean;
   version: number;
   publishedAt: string;

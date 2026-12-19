@@ -38,7 +38,7 @@ export function ModelLibraryView() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="3D Models" description="Every product and model across your projects, in one library." />
+      <PageHeader title="3D Models" description="Every product and model across your brands and collections, in one library." />
 
       {isError ? (
         <QueryError error={error} onRetry={() => refetch()} title="Couldn't load your library" />
@@ -47,18 +47,18 @@ export function ModelLibraryView() {
       ) : (projects ?? []).length === 0 ? (
         <EmptyState
           icon={FolderPlus}
-          title="No projects yet"
-          description="Create a project first, then upload models into it."
-          action={<CreateProjectButton label="Create your first project" />}
+          title="No collections yet"
+          description="Create a brand and a collection first, then upload models into it."
+          action={<CreateProjectButton label="Create your first collection" />}
         />
       ) : withModels.length === 0 ? (
         <EmptyState
           icon={Box}
           title="No models uploaded yet"
-          description="Open a project and upload a GLB or GLTF file to see it here."
+          description="Open a collection and upload a GLB or GLTF file to see it here."
           action={
-            <Button render={<Link href={ROUTES.projects} />} nativeButton={false}>
-              Go to projects
+            <Button render={<Link href={ROUTES.brands} />} nativeButton={false}>
+              Go to brands
             </Button>
           }
         />

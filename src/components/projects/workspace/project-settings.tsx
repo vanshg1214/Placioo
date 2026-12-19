@@ -23,7 +23,7 @@ export function ProjectSettings({ projectId }: { projectId: string }) {
     <div className="max-w-2xl space-y-8">
       <section aria-labelledby="details-heading" className="rounded-2xl border bg-card p-6">
         <h2 id="details-heading" className="text-base font-semibold">
-          Project details
+          Collection details
         </h2>
         <p className="mt-1 mb-5 text-sm text-muted-foreground">
           The name and description are only visible to you.
@@ -38,7 +38,7 @@ export function ProjectSettings({ projectId }: { projectId: string }) {
           requireChanges
           onSubmit={async (values) => {
             await updateProject.mutateAsync({ id: project.id, input: values });
-            toast.success("Project updated");
+            toast.success("Collection updated");
           }}
         />
       </section>
@@ -51,10 +51,10 @@ export function ProjectSettings({ projectId }: { projectId: string }) {
           Danger zone
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Deleting a project permanently removes its products, models and catalog settings.
+          Deleting a collection permanently removes its products, models and links.
         </p>
         <Button variant="destructive" className="mt-4" onClick={() => setDeleteOpen(true)}>
-          <Trash2 /> Delete project
+          <Trash2 /> Delete collection
         </Button>
       </section>
 
@@ -62,7 +62,7 @@ export function ProjectSettings({ projectId }: { projectId: string }) {
         project={project}
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        onDeleted={() => router.replace(ROUTES.projects)}
+        onDeleted={() => router.replace(ROUTES.brand(project.brandId))}
       />
     </div>
   );

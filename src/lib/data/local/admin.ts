@@ -77,10 +77,12 @@ function toAccount(db: LocalDatabase, user: LocalUserRecord): AdminAccount {
 }
 
 /** Local sites have no id of their own; the project id identifies them (one site per project). */
-function toSiteSummary(site: LocalSiteRecord): AdminSiteSummary {
+function toSiteSummary(db: LocalDatabase, site: LocalSiteRecord): AdminSiteSummary {
+  const brandId = db.projects.find((p) => p.id === site.projectId)?.brandId;
   return {
     id: site.projectId,
     slug: site.slug,
+    brandSlug: db.brands.find((b) => b.id === brandId)?.slug ?? null,
     isPublished: site.isPublished,
     version: site.version,
     publishedAt: site.publishedAt,
@@ -236,7 +238,7 @@ export function createLocalAdmin(): AdminRepository {
             updatedAt: project.updatedAt,
             products: db.products.filter((p) => p.projectId === project.id).length,
             arReady: db.assets.filter((a) => a.projectId === project.id && a.ar !== null).length,
-            site: site ? toSiteSummary(site) : null,
+            site: site ? toSiteSummary(db, site) : null,
           };
         });
       return { ...toAccount(db, user), projects };
@@ -263,7 +265,7 @@ export function createLocalAdmin(): AdminRepository {
         .map((site) => {
           const owner = db.users.find((u) => u.id === site.userId);
           return {
-            ...toSiteSummary(site),
+            ...toSiteSummary(db, site),
             projectId: site.projectId,
             projectName: db.projects.find((p) => p.id === site.projectId)?.name ?? "",
             userId: site.userId,
@@ -271,7 +273,7 @@ export function createLocalAdmin(): AdminRepository {
             ownerStatus: owner?.status ?? "active",
           };
         })
-        .filter((s) => !term || matches(s.slug, term) || matches(s.projectName, term) || matches(s.ownerEmail, term))
+        .filter((s) => !term || matches(s.slug, term) || matches(s.brandSlug, term) || matches(s.projectName, term) || matches(s.ownerEmail, term))
         .filter((s) => !status || siteState(s) === status)
         .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
       return { items: sites.slice(offset, offset + limit), total: sites.length };

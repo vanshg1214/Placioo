@@ -1,7 +1,7 @@
 import { findSharedProduct } from "@/lib/catalog/snapshot";
 import { env } from "@/lib/env";
 import { PUBLIC_ROUTES } from "@/lib/constants";
-import { getPublishedSnapshot } from "@/lib/share/server";
+import { getProductSnapshot } from "@/lib/share/server";
 import { toShareData } from "@/lib/share/share-data";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/share/[site]
 
   let snapshot;
   try {
-    snapshot = await getPublishedSnapshot(site);
+    snapshot = await getProductSnapshot(site, slug);
   } catch {
     return Response.json({ error: "unavailable" }, { status: 503, headers: { ...CORS, "Cache-Control": "no-store" } });
   }

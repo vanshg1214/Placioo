@@ -6,7 +6,7 @@ export const PROJECT_DESCRIPTION_MAX = 500;
 export const projectNameSchema = z
   .string()
   .trim()
-  .min(1, "Give your project a name")
+  .min(1, "Give the collection a name")
   .max(PROJECT_NAME_MAX, `Use at most ${PROJECT_NAME_MAX} characters`);
 
 export const projectDescriptionSchema = z

@@ -27,7 +27,7 @@ function shared(overrides: Partial<SharedProduct> = {}): SharedProduct {
 function snapshot(product: SharedProduct): ShareSnapshot {
   return {
     version: 2,
-    site: { slug: "oak-co", name: "Oak & Co", publishedAt: "2026-12-15T00:00:00Z", arLabel: "See it in your room" },
+    site: { slug: "chairs", name: "Chairs", publishedAt: "2026-12-15T00:00:00Z", arLabel: "See it in your room", brand: { slug: "oak-co", name: "Oak & Co" } },
     catalogue: null,
     products: [product],
   };

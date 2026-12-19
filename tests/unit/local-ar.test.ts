@@ -1,3 +1,4 @@
+import { brandId } from "./helpers/brand";
 import { describe, expect, it } from "vitest";
 
 import { generateArModel } from "@/lib/ar/generate";
@@ -36,7 +37,7 @@ async function setup() {
   const products = createLocalProducts(blobs);
   const appearances = createLocalAppearances();
   const ar = createLocalAr(blobs);
-  const project = await projects.create({ name: "P", description: "" });
+  const project = await projects.create({ brandId: await brandId(), name: "P", description: "" });
   const product = await products.create({ projectId: project.id, name: "Chair" }, upload(modelBytes()));
   const backend = { products, appearances, ar };
   const readBytes = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer());

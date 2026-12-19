@@ -1,0 +1,91 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { useAuth } from "@/components/providers/auth-provider";
+import { getBackend } from "@/lib/data";
+import type { CreateBrandInput, UpdateBrandInput } from "@/lib/schemas/brand";
+
+export const brandKeys = {
+  all: ["brands"] as const,
+  brand: (id: string) => ["brands", id] as const,
+};
+
+export function useBrands() {
+  const { status } = useAuth();
+  return useQuery({
+    queryKey: brandKeys.all,
+    queryFn: () => getBackend().brands.list(),
+    enabled: status === "authenticated",
+  });
+}
+
+export function useBrand(id: string) {
+  const { status } = useAuth();
+  return useQuery({
+    queryKey: brandKeys.brand(id),
+    queryFn: () => getBackend().brands.get(id),
+    enabled: status === "authenticated",
+  });
+}
+
+export function useBrandSlugCheck(slug: string, brandId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ["brand-slug-check", brandId ?? "new", slug] as const,
+    queryFn: () => getBackend().brands.checkSlug(slug, brandId),
+    enabled,
+    staleTime: 10_000,
+  });
+}
+
+function useInvalidateBrands() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: brandKeys.all }),
+      // Brand name and address appear on live pages and in every link.
+      queryClient.invalidateQueries({ queryKey: ["live-snapshot"] }),
+    ]);
+}
+
+export function useCreateBrand() {
+  const invalidate = useInvalidateBrands();
+  return useMutation({
+    mutationFn: (input: CreateBrandInput) => getBackend().brands.create(input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateBrand() {
+  const invalidate = useInvalidateBrands();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateBrandInput }) => getBackend().brands.update(id, input),
+    onSuccess: invalidate,
+  });
+}
+
+/**
+ * Deletes a brand with everything in it: each collection is deleted first (its
+ * links stop working and its files are removed), then the brand itself.
+ */
+export function useDeleteBrand() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const backend = getBackend();
+      const collections = (await backend.projects.list()).filter((project) => project.brandId === id);
+      for (const collection of collections) {
+        await backend.projects.remove(collection.id);
+      }
+      await backend.brands.remove(id);
+    },
+    onSuccess: (_result, id) => {
+      queryClient.removeQueries({ queryKey: brandKeys.brand(id), exact: true });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: brandKeys.all, exact: true }),
+        queryClient.invalidateQueries({ queryKey: ["projects"] }),
+        queryClient.invalidateQueries({ queryKey: ["activity"] }),
+      ]);
+    },
+  });
+}

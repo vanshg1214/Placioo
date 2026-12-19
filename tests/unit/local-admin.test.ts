@@ -1,3 +1,4 @@
+import { brandId } from "./helpers/brand";
 import { describe, expect, it } from "vitest";
 
 import { accountsToCsv } from "@/lib/admin/csv";
@@ -13,6 +14,9 @@ const password = "passw0rd!";
 const owner = { fullName: "Olive Owner", email: "olive@example.com", password, companyName: "Olive Co" };
 const shopper = { fullName: "Sam Seller", email: "sam@example.com", password, companyName: "Sam's Shop" };
 
+/** Sam's live collection, as a visitor would load it. */
+const samsCollection = (publish: ReturnType<typeof createLocalPublish>) => publish.getBrandCollection(readDb().brands[0].slug, "sams-sofas");
+
 const fakeProduct = () => ({ posterUrl: null, usdzUrl: null, model: { url: "local-blob://published/x/model.glb", sizeBytes: 1 } });
 
 async function setup() {
@@ -25,7 +29,7 @@ async function setup() {
   await auth.signOut();
 
   await auth.signUp(shopper);
-  const project = await projects.create({ name: "Sofas", description: "" });
+  const project = await projects.create({ brandId: await brandId(), name: "Sofas", description: "" });
   const samId = (await auth.getCurrentUser())!.id;
   // A live site with two products, as publishing would leave it.
   updateDb((db) => {
@@ -98,14 +102,14 @@ describe("local admin", () => {
     await signInAs(owner);
     await expect(admin.setAccountStatus(samId, "suspended", "  ")).rejects.toMatchObject({ code: "invalid_input" });
     await admin.setAccountStatus(samId, "suspended", "Fraud");
-    expect(await publish.getSnapshotBySlug("sams-sofas")).toBeNull();
+    expect(await samsCollection(publish)).toBeNull();
 
     await signInAs(shopper);
     await expect(projects.list()).rejects.toMatchObject({ code: "suspended" });
 
     await signInAs(owner);
     await admin.setAccountStatus(samId, "active");
-    expect(await publish.getSnapshotBySlug("sams-sofas")).not.toBeNull();
+    expect(await samsCollection(publish)).not.toBeNull();
     await signInAs(shopper);
     expect(await projects.list()).toHaveLength(1);
   });
@@ -128,11 +132,11 @@ describe("local admin", () => {
     await signInAs(owner);
 
     await admin.takeDownSite(projectId, "Counterfeit goods");
-    expect(await publish.getSnapshotBySlug("sams-sofas")).toBeNull();
+    expect(await samsCollection(publish)).toBeNull();
     expect((await admin.listSites({ status: "taken_down" })).items[0]).toMatchObject({ slug: "sams-sofas", takenDownReason: "Counterfeit goods" });
 
     await admin.restoreSite(projectId);
-    expect(await publish.getSnapshotBySlug("sams-sofas")).not.toBeNull();
+    expect(await samsCollection(publish)).not.toBeNull();
 
     const log = await admin.listActions({});
     expect(log.items.map((a) => a.action)).toEqual(["site.restore", "site.take_down"]);

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { ProjectSettings } from "@/components/projects/workspace/project-settings";
 
-export const metadata: Metadata = { title: "Project settings" };
+export const metadata: Metadata = { title: "Collection settings" };
 
 export default async function ProjectSettingsPage({
   params,

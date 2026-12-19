@@ -27,7 +27,7 @@ function price(amount: number | null, currency: string): string | null {
 }
 
 export function catalogueFileName(snapshot: ShareSnapshot): string {
-  return `${snapshot.site.slug}-catalogue.html`;
+  return `${snapshot.site.brand.slug}-${snapshot.site.slug}-catalogue.html`;
 }
 
 export function buildCatalogueHtml(snapshot: ShareSnapshot, origin: string): string {
@@ -45,7 +45,7 @@ export function buildCatalogueHtml(snapshot: ShareSnapshot, origin: string): str
   };
   const heading = catalogue.heading || snapshot.site.name;
   const layout = catalogue.layout;
-  const site = snapshot.site.slug;
+  const site = snapshot.site.brand.slug;
 
   const items = products
     .map((product) => {

@@ -8,6 +8,7 @@ function project(overrides: Partial<Project>): Project {
   return {
     id: "p",
     userId: "u",
+    brandId: "b",
     name: "n",
     slug: "n",
     description: "",

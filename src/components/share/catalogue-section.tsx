@@ -226,7 +226,7 @@ export function CatalogueSection({
 
   /* ---------------------------------------------------------------- on: editor + preview */
   const origin = typeof window === "undefined" ? "" : window.location.origin;
-  const pageUrl = `${origin}${PUBLIC_ROUTES.catalogue(live.site.slug)}`;
+  const pageUrl = `${origin}${PUBLIC_ROUTES.collection(live.site.brand.slug, live.site.slug)}`;
 
   function download() {
     if (!live.catalogue) return;

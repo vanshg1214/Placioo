@@ -6,25 +6,26 @@ import { PublicArButton } from "./public-ar-button";
 import { PublicLoading, PublicNotFound } from "./public-states";
 import { formatPrice, publicThemeStyle } from "./public-theme";
 import { useSharedViewer } from "./shared-viewer";
-import { usePublicSnapshot } from "./use-public-snapshot";
+import { getBackend } from "@/lib/data";
+import { usePublicData } from "./use-public-snapshot";
 
 /**
  * A shared product's own page: what a link or QR code opens. Phone first: the
  * model, the name, the price and one big button that starts AR.
  */
 export function PublicProductPage({
-  site,
+  brand,
   productSlug,
   initial,
   arIntent,
 }: {
-  site: string;
+  brand: string;
   productSlug: string;
   initial: ShareSnapshot | null | undefined;
   /** Arrived from a QR code or an AR button elsewhere. */
   arIntent: boolean;
 }) {
-  const snapshot = usePublicSnapshot(site, initial);
+  const snapshot = usePublicData(["product", brand, productSlug], initial, () => getBackend().publish.getBrandProduct(brand, productSlug));
   if (snapshot === undefined) return <PublicLoading />;
   const product = snapshot && findSharedProduct(snapshot, productSlug);
   if (!snapshot || !product) return <PublicNotFound local={initial === undefined} />;
@@ -35,17 +36,21 @@ function ProductView({ snapshot, productSlug, arIntent }: { snapshot: ShareSnaps
   const product = findSharedProduct(snapshot, productSlug)!;
   const { viewer, element, canActivate } = useSharedViewer(product, { className: "size-full bg-transparent" });
   const price = snapshot.catalogue?.showPrice === false ? null : formatPrice(product.price, product.currency);
-  const pageUrl = typeof window === "undefined" ? "" : `${window.location.origin}${PUBLIC_ROUTES.product(snapshot.site.slug, product.slug)}`;
+  const pageUrl = typeof window === "undefined" ? "" : `${window.location.origin}${PUBLIC_ROUTES.product(snapshot.site.brand.slug, product.slug)}`;
 
   return (
     <div data-public className="min-h-dvh" style={publicThemeStyle(snapshot)}>
       <header className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 sm:px-8">
-        {snapshot.catalogue ? (
-          <a href={PUBLIC_ROUTES.catalogue(snapshot.site.slug)} className="text-sm font-semibold hover:opacity-70">
+        <a href={PUBLIC_ROUTES.brand(snapshot.site.brand.slug)} className="text-sm font-semibold hover:opacity-70">
+          {snapshot.site.brand.name}
+        </a>
+        {snapshot.catalogue && (
+          <a
+            href={PUBLIC_ROUTES.collection(snapshot.site.brand.slug, snapshot.site.slug)}
+            className="truncate pl-4 text-sm opacity-70 hover:opacity-100"
+          >
             {snapshot.catalogue.heading || snapshot.site.name}
           </a>
-        ) : (
-          <span className="text-sm font-semibold">{snapshot.site.name}</span>
         )}
       </header>
 
