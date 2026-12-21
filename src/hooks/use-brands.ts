@@ -28,7 +28,7 @@ export function useBrand(id: string) {
   return useQuery({
     queryKey: brandKeys.brand(id),
     queryFn: () => getBackend().brands.get(id),
-    enabled: status === "authenticated",
+    enabled: status === "authenticated" && id !== "",
   });
 }
 
