@@ -14,7 +14,7 @@ const DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (K
 describe("AR settings", () => {
   it("defaults to true size on the floor with every platform on", () => {
     expect(DEFAULT_AR_CONFIG).toEqual({ scale: "fixed", placement: "floor", webxr: true, sceneViewer: true, quickLook: true });
-    expect(arModes(DEFAULT_AR_CONFIG)).toBe("webxr scene-viewer quick-look");
+    expect(arModes(DEFAULT_AR_CONFIG)).toBe("scene-viewer webxr quick-look");
   });
 
   it("repairs bad fields individually and never throws", () => {
@@ -25,7 +25,7 @@ describe("AR settings", () => {
 
   it("never allows every platform to be switched off", () => {
     const config = parseArConfig({ webxr: false, sceneViewer: false, quickLook: false });
-    expect(arModes(config)).toBe("webxr scene-viewer quick-look");
+    expect(arModes(config)).toBe("scene-viewer webxr quick-look");
   });
 
   it("lists only the enabled platforms, in priority order", () => {

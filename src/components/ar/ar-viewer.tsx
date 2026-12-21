@@ -3,6 +3,7 @@
 import { Loader2, ScanLine, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { isReachableByApps, sceneViewerCanRead } from "@/lib/ar/scene-viewer";
 import { arModes, type ArConfig } from "@/lib/ar/schema";
 import type { ViewerLook } from "@/lib/catalog/viewer-look";
 import { cn } from "@/lib/utils";
@@ -35,7 +36,7 @@ export type ModelViewerElement = HTMLElement & { canActivateAR?: boolean; activa
  * can actually launch AR; everything else (desktop, unsupported phones) just
  * gets the interactive 3D view. Nothing here pretends AR works.
  *
- *  - Android Chrome: WebXR, or Google Scene Viewer.
+ *  - Android: Google Scene Viewer (steadiest), or WebXR in the browser.
  *  - iPhone/iPad Safari: AR Quick Look (a USDZ is generated on the fly from the model).
  */
 export function ArViewer({
@@ -54,7 +55,10 @@ export function ArViewer({
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  /** The model Scene Viewer turned out not to be able to open, if any. */
+  const [unreadableSrc, setUnreadableSrc] = useState<string | null>(null);
   const element = useRef<ModelViewerElement | null>(null);
+  const sceneViewerWorks = isReachableByApps(src) && unreadableSrc !== src;
 
   useEffect(() => {
     let cancelled = false;
@@ -99,6 +103,21 @@ export function ArViewer({
     };
   }, [ready, src, onCanActivate]);
 
+  // Once the model is loaded (so this comes from the browser's cache), make sure Scene Viewer can open it too.
+  useEffect(() => {
+    if (!loaded || !arActive || !isReachableByApps(src) || !/Android/i.test(navigator.userAgent)) return;
+    let cancelled = false;
+    fetch(src)
+      .then((response) => (response.ok ? response.arrayBuffer() : null))
+      .then((buffer) => {
+        if (!cancelled && buffer && !sceneViewerCanRead(new Uint8Array(buffer))) setUnreadableSrc(src);
+      })
+      .catch(() => undefined); // keep the default order
+    return () => {
+      cancelled = true;
+    };
+  }, [loaded, arActive, src]);
+
   return (
     <div className={cn("relative overflow-hidden bg-muted", className)}>
       {ready && !failed && (
@@ -133,7 +152,7 @@ export function ArViewer({
           {...(arActive
             ? {
                 ar: true,
-                "ar-modes": arModes(config),
+                "ar-modes": arModes(config, sceneViewerWorks),
                 ...(iosSrc ? { "ios-src": iosSrc } : {}),
                 "ar-scale": config.scale,
                 "ar-placement": config.placement,

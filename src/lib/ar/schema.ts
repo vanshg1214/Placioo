@@ -36,7 +36,16 @@ export function parseArConfig(input: unknown): ArConfig {
   return config.webxr || config.sceneViewer || config.quickLook ? config : { ...config, webxr: true, sceneViewer: true, quickLook: true };
 }
 
-/** Value for model-viewer's `ar-modes` attribute, in priority order. */
-export function arModes(config: ArConfig): string {
-  return [config.webxr && "webxr", config.sceneViewer && "scene-viewer", config.quickLook && "quick-look"].filter(Boolean).join(" ");
+/**
+ * Value for model-viewer's `ar-modes` attribute, in priority order.
+ *
+ * Scene Viewer goes first on Android because it holds products steadier:
+ * model-viewer's WebXR mode never creates an AR anchor, so the product slides
+ * whenever the phone corrects its map of the room, most visibly when it's big.
+ * `sceneViewerWorks: false` is for files Scene Viewer can't open.
+ */
+export function arModes(config: ArConfig, sceneViewerWorks = true): string {
+  const webxr = config.webxr && "webxr";
+  const sceneViewer = config.sceneViewer && "scene-viewer";
+  return [...(sceneViewerWorks ? [sceneViewer, webxr] : [webxr, sceneViewer]), config.quickLook && "quick-look"].filter(Boolean).join(" ");
 }
