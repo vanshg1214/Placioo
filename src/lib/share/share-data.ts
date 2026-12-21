@@ -1,6 +1,6 @@
 import { PUBLIC_ROUTES } from "@/lib/constants";
 import type { ShareSnapshot, SharedProduct } from "@/lib/catalog/snapshot";
-import { arFallbackUrl, quickLookUrl, sceneViewerIntent } from "./ar-links";
+import { arFallbackUrl, quickLookUrl } from "./ar-links";
 
 /**
  * Everything an AR button on another website needs, as served by
@@ -18,7 +18,7 @@ export interface ShareData {
   ar: {
     scale: "fixed" | "auto";
     placement: "floor" | "wall";
-    /** Android: opens Google Scene Viewer straight away. */
+    /** Android: the product page, where AR starts inside Chrome (Google's own AR app is unreliable). */
     androidUrl: string;
     /** iPhone/iPad: opens AR Quick Look straight away (null: use the product page). */
     iosUrl: string | null;
@@ -28,7 +28,6 @@ export interface ShareData {
 export function toShareData(snapshot: ShareSnapshot, product: SharedProduct, origin: string): ShareData {
   const site = snapshot.site.brand.slug;
   const pageUrl = `${origin}${PUBLIC_ROUTES.product(site, product.slug)}`;
-  const fallback = arFallbackUrl(pageUrl);
   return {
     name: product.name,
     pageUrl,
@@ -40,13 +39,7 @@ export function toShareData(snapshot: ShareSnapshot, product: SharedProduct, ori
       ? {
           scale: product.ar.scale,
           placement: product.ar.placement,
-          androidUrl: sceneViewerIntent({
-            glbUrl: product.model.url,
-            title: product.name,
-            fallbackUrl: fallback,
-            scale: product.ar.scale,
-            placement: product.ar.placement,
-          }),
+          androidUrl: arFallbackUrl(pageUrl),
           iosUrl: product.usdzUrl ? quickLookUrl(product.usdzUrl, product.ar.scale) : null,
         }
       : null,

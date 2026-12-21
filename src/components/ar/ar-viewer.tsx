@@ -4,6 +4,7 @@ import { Loader2, ScanLine, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { arModes, type ArConfig } from "@/lib/ar/schema";
+import { avoidInvisibleArModels } from "@/lib/ar/webxr-fix";
 import type { ViewerLook } from "@/lib/catalog/viewer-look";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +36,7 @@ export type ModelViewerElement = HTMLElement & { canActivateAR?: boolean; activa
  * can actually launch AR; everything else (desktop, unsupported phones) just
  * gets the interactive 3D view. Nothing here pretends AR works.
  *
- *  - Android: Google Scene Viewer. It finds the floor before placing the product.
+ *  - Android: inside Chrome (WebXR); Google Scene Viewer where Chrome can't.
  *  - iPhone/iPad Safari: AR Quick Look (a USDZ is generated on the fly from the model).
  */
 export function ArViewer({
@@ -58,6 +59,7 @@ export function ArViewer({
 
   useEffect(() => {
     let cancelled = false;
+    avoidInvisibleArModels();
     import("@google/model-viewer")
       .then(() => !cancelled && setReady(true))
       .catch(() => !cancelled && setFailed(true));

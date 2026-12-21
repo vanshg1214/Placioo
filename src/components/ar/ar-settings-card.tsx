@@ -118,7 +118,7 @@ export function ArSettingsCard({ product, config }: { product: Product; config: 
         title="Phones to support"
         note="Keep both on unless you have a reason."
       >
-        {platform("sceneViewer", "Android", "Google's AR app. It finds the floor first, then places the product on it.")}
+        {platform("sceneViewer", "Android", "AR opens inside Chrome.")}
         {platform("quickLook", "iPhone and iPad", "Apple's AR Quick Look, opened from Safari.")}
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Smartphone className="size-3.5" aria-hidden /> Computers show the 3D view and a QR code instead.

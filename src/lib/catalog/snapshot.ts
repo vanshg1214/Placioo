@@ -1,4 +1,4 @@
-import { arModes, type ArConfig, type ArPlacement, type ArScaleMode } from "@/lib/ar/schema";
+import { arModes, DEFAULT_AR_CONFIG, type ArConfig, type ArPlacement, type ArScaleMode } from "@/lib/ar/schema";
 import { parseBrandSiteConfig, type BrandSiteConfig } from "@/lib/brand-site/schema";
 import type { Product } from "@/types/domain";
 import { CATALOG_CONFIG_VERSION, parseCatalogConfig, type CatalogConfig, type CatalogueSettings } from "./schema";
@@ -195,10 +195,14 @@ function parseViewer(value: unknown): ViewerLook {
   };
 }
 
-/** Links published while AR inside Chrome (WebXR) was offered use Scene Viewer instead. */
+/** Which phones a published link offers AR on, whatever modes were in use when it was published. */
 function parseArModes(modes: string): string {
-  const listed = modes.split(" ").map((mode) => (mode === "webxr" ? "scene-viewer" : mode));
-  return ["scene-viewer", "quick-look"].filter((mode) => listed.includes(mode)).join(" ");
+  const listed = modes.split(" ");
+  return arModes({
+    ...DEFAULT_AR_CONFIG,
+    sceneViewer: listed.includes("webxr") || listed.includes("scene-viewer"),
+    quickLook: listed.includes("quick-look"),
+  });
 }
 
 function parseProduct(value: unknown): SharedProduct | null {

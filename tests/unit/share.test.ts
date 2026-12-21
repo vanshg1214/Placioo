@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ShareSnapshot, SharedProduct } from "@/lib/catalog/snapshot";
-import { arFallbackUrl, quickLookUrl, sceneViewerIntent } from "@/lib/share/ar-links";
+import { arFallbackUrl, quickLookUrl } from "@/lib/share/ar-links";
 import { toShareData } from "@/lib/share/share-data";
 import { arButtonSnippet, arLinkSnippet, embedModelUrl, modelIframeSnippet } from "@/lib/share/snippets";
 
@@ -34,28 +34,7 @@ function snapshot(product: SharedProduct): ShareSnapshot {
 }
 
 describe("AR links that open the phone's AR app directly", () => {
-  it("builds the Android Scene Viewer intent the same way model-viewer does", () => {
-    const url = sceneViewerIntent({
-      glbUrl: "https://cdn.example/model.glb?v=1",
-      title: "Oak Chair",
-      fallbackUrl: "https://placioo.app/p/oak-co/oak-chair?ar=1",
-      scale: "fixed",
-      placement: "wall",
-    });
-    expect(url.startsWith("intent://arvr.google.com/scene-viewer/1.2?")).toBe(true);
-    expect(url).toContain("mode=ar_preferred");
-    expect(url).toContain("resizable=false"); // true size
-    expect(url).toContain("enable_vertical_placement=true"); // wall
-    expect(url).toContain(`file=${encodeURIComponent("https://cdn.example/model.glb?v=1")}`);
-    expect(url).toContain("package=com.google.android.googlequicksearchbox");
-    expect(url).toContain(`S.browser_fallback_url=${encodeURIComponent("https://placioo.app/p/oak-co/oak-chair?ar=1")}`);
-    expect(url.endsWith(";end;")).toBe(true);
-  });
-
   it("lets visitors resize only when the owner chose Resizable", () => {
-    const base = { glbUrl: "https://x/m.glb", title: "T", fallbackUrl: "https://x/p", placement: "floor" as const };
-    expect(sceneViewerIntent({ ...base, scale: "auto" })).not.toContain("resizable");
-    expect(sceneViewerIntent({ ...base, scale: "auto" })).not.toContain("vertical");
     expect(quickLookUrl("https://x/m.usdz", "fixed")).toBe("https://x/m.usdz#allowsContentScaling=0");
     expect(quickLookUrl("https://x/m.usdz", "auto")).toBe("https://x/m.usdz");
   });
@@ -75,7 +54,7 @@ describe("the data an AR button on another website reads", () => {
       qrUrl: "https://placioo.app/api/share/oak-co/oak-chair/qr",
       label: "See it in your room",
     });
-    expect(data.ar?.androidUrl).toContain(encodeURIComponent("https://cdn.example/v1/p1/model.glb"));
+    expect(data.ar?.androidUrl).toBe("https://placioo.app/p/oak-co/oak-chair?ar=1");
     expect(data.ar?.iosUrl).toBe("https://cdn.example/v1/p1/model.usdz#allowsContentScaling=0");
   });
 

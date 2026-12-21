@@ -16,7 +16,7 @@ export const arConfigSchema = z.object({
   scale: z.enum(AR_SCALE_MODES).catch("fixed"),
   /** `floor`: sits on the ground. `wall`: hangs on a vertical surface. */
   placement: z.enum(AR_PLACEMENTS).catch("floor"),
-  /** Android: Google's Scene Viewer app. */
+  /** Android phones. (Named after Google's AR app, which was once the only way.) */
   sceneViewer: z.boolean().catch(true),
   /** iPhone and iPad AR Quick Look. */
   quickLook: z.boolean().catch(true),
@@ -37,12 +37,12 @@ export function parseArConfig(input: unknown): ArConfig {
 }
 
 /**
- * Value for model-viewer's `ar-modes` attribute.
+ * Value for model-viewer's `ar-modes` attribute, in priority order.
  *
- * WebXR is left out on purpose: model-viewer never anchors the product there,
- * so it slides whenever the phone corrects its map of the room. Scene Viewer
- * and Quick Look find a real surface first and hold the product to it.
+ * Android uses AR inside Chrome (WebXR) first: since October 2026 Google's
+ * Scene Viewer app crashes on launch on many phones ("Google keeps stopping",
+ * github.com/google/model-viewer/issues/5210), so it is only the last resort.
  */
 export function arModes(config: ArConfig): string {
-  return [config.sceneViewer && "scene-viewer", config.quickLook && "quick-look"].filter(Boolean).join(" ");
+  return [config.sceneViewer && "webxr scene-viewer", config.quickLook && "quick-look"].filter(Boolean).join(" ");
 }

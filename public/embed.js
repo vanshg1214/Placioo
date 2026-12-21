@@ -14,8 +14,8 @@
  *               options: data-label="View in your room"  data-color="#18181b"
  *                        data-text-color="#ffffff"  data-shape="pill|rounded|square"
  *
- * The AR button opens the phone's own AR viewer directly: Google Scene Viewer
- * on Android, AR Quick Look on iPhone and iPad. On a computer it shows a QR
+ * The AR button opens AR Quick Look directly on iPhone and iPad, and the product
+ * page (where AR starts in Chrome) on Android. On a computer it shows a QR
  * code to scan with a phone. Anything else opens the product's page, which
  * explains what to do. Elements added later (single-page sites) are picked up
  * automatically; window.Placioo.scan() does it on demand.
@@ -232,11 +232,8 @@
     if (device === "desktop") return showQr(data, root, button);
     if (IN_APP.test(navigator.userAgent)) return openPage(data, r);
 
-    if (device === "android") {
-      count(r, "ar");
-      window.location.href = data.ar.androidUrl;
-      return;
-    }
+    // Android starts AR from the product page, inside Chrome (Google's own AR app is unreliable).
+    if (device === "android") return openPage(data, r);
     var link = document.createElement("a");
     if (data.ar.iosUrl && link.relList && link.relList.supports && link.relList.supports("ar")) {
       // AR Quick Look opens from a rel="ar" link that wraps an image.

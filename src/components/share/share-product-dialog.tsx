@@ -314,7 +314,7 @@ function ButtonTab({ origin, site, product, arLabel }: { origin: string; site: s
           <p className="mb-2 text-sm font-medium">Preview</p>
           <iframe srcDoc={previewDoc} title="AR button preview" className="block h-44 w-full rounded-xl border bg-white" />
           <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted-foreground">
-            On a phone it opens AR straight away: Scene Viewer on Android, Quick Look on iPhone. On a computer it shows a QR code.
+            iPhones open AR straight away. Android phones open the product page, where one tap starts AR. On a computer it shows a QR code.
           </p>
         </div>
       </div>

@@ -10,11 +10,8 @@ export function startNativeAr(data: ShareData, platform: Platform): "started" | 
   if (platform === "desktop") return "qr";
   if (!data.ar) return openPage(data);
 
-  if (platform === "android") {
-    navigateTop(data.ar.androidUrl);
-    return "started";
-  }
-  if (data.ar.iosUrl && !isFramed()) {
+  // Android starts AR from the product page itself: a frame isn't allowed to use the camera.
+  if (platform === "ios" && data.ar.iosUrl && !isFramed()) {
     // Quick Look only opens from a link with rel="ar" that contains an image.
     const link = document.createElement("a");
     link.rel = "ar";
@@ -38,15 +35,5 @@ function isFramed(): boolean {
     return window.self !== window.top;
   } catch {
     return true;
-  }
-}
-
-/** The Android AR app opens from the top window; a frame may navigate it on a tap. */
-function navigateTop(url: string) {
-  try {
-    if (window.top) window.top.location.href = url;
-    else window.location.href = url;
-  } catch {
-    window.location.href = url;
   }
 }

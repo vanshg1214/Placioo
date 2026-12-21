@@ -57,8 +57,9 @@ function EmbedFrame({ snapshot, productSlug, options }: { snapshot: ShareSnapsho
 
   function startAr() {
     if (!device || !data) return;
-    if (startNativeAr(data, device.platform) === "qr") setQr(true);
-    else onArStart();
+    const result = startNativeAr(data, device.platform);
+    if (result === "qr") setQr(true);
+    if (result === "started") onArStart(); // the product page counts its own
   }
 
   return (
