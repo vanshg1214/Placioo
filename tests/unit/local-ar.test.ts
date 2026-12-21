@@ -52,8 +52,8 @@ describe("AR settings storage", () => {
     const { ar, product } = await setup();
     expect(await ar.getConfig(product.id)).toMatchObject({ scale: "fixed", placement: "floor" });
 
-    await ar.saveConfig(product.id, { scale: "auto", placement: "wall", webxr: false, sceneViewer: true, quickLook: true });
-    expect(await ar.getConfig(product.id)).toEqual({ scale: "auto", placement: "wall", webxr: false, sceneViewer: true, quickLook: true });
+    await ar.saveConfig(product.id, { scale: "auto", placement: "wall", sceneViewer: true, quickLook: true });
+    expect(await ar.getConfig(product.id)).toEqual({ scale: "auto", placement: "wall", sceneViewer: true, quickLook: true });
   });
 
   it("is isolated between users", async () => {
@@ -77,7 +77,7 @@ describe("generating the AR model", () => {
     expect(info.edits).toEqual({ materialsEdited: 1, partsHidden: 0, transformApplied: true });
     expect(info.size![0]).toBeCloseTo(0.5, 5);
     expect(info.fileSize).toBeGreaterThan(0);
-    expect(info.sourceHash).toBe(await arSourceHash(config.transform, config.materials));
+    expect(info.sourceHash).toBe(await arSourceHash(config.transform, config.materials, "floor"));
 
     // The stored file really contains the edits…
     const baked = parseGlb(await readBytes((await ar.getModelUrl(product.id))!));
@@ -170,7 +170,7 @@ describe("AR file lifecycle", () => {
   it("is copied, independently, when a project is duplicated", async () => {
     const { ar, products, projects, appearances, project, generate } = await setup();
     const original = (await products.list(project.id))[0];
-    await ar.saveConfig((await products.list(project.id))[0].id, { scale: "auto", placement: "wall", webxr: true, sceneViewer: true, quickLook: false });
+    await ar.saveConfig((await products.list(project.id))[0].id, { scale: "auto", placement: "wall", sceneViewer: true, quickLook: false });
     await generate();
 
     const copy = await projects.duplicate(project.id);
@@ -179,7 +179,7 @@ describe("AR file lifecycle", () => {
     // Regression: a copy has new record ids but identical edits, so its AR file must NOT look stale.
     expect(copied.model?.id).not.toBe(original.model?.id);
     const saved = await appearances.get(copied.id);
-    const current = await arSourceHash(saved?.config.transform ?? createDefaultConfig().transform, saved?.config.materials ?? {});
+    const current = await arSourceHash(saved?.config.transform ?? createDefaultConfig().transform, saved?.config.materials ?? {}, "wall");
     expect(copied.model?.ar?.sourceHash).toBe(current);
     expect(await ar.getConfig(copied.id)).toMatchObject({ scale: "auto", placement: "wall", quickLook: false });
     expect(arBlobKeys()).toHaveLength(2);

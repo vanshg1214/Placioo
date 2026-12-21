@@ -53,13 +53,15 @@ export function cameraToOrbit(position: Vec3, target: Vec3): { orbit: string; ta
   };
 }
 
-export function viewerLookFrom(config: EditorConfig): ViewerLook {
+/** `shift`: how far the published model was moved from where the editor shows it; the camera follows. */
+export function viewerLookFrom(config: EditorConfig, shift?: Vec3 | null): ViewerLook {
   const { environment, render, shadows, background, camera } = config;
   const file = HDRI_FILES[environment.preset];
 
   // Environment brightness is the nearest stand-in for the editor's lights; keep the effect modest.
   const environmentFactor = MathUtils.clamp(environment.intensity, 0.7, 1.4);
-  const orbit = camera.position && camera.target ? cameraToOrbit(camera.position, camera.target) : null;
+  const moved = (point: Vec3): Vec3 => (shift ? [point[0] + shift[0], point[1] + shift[1], point[2] + shift[2]] : point);
+  const orbit = camera.position && camera.target ? cameraToOrbit(moved(camera.position), moved(camera.target)) : null;
 
   return {
     exposure: round(MathUtils.clamp(render.exposure * environmentFactor, 0.3, 3), 2),

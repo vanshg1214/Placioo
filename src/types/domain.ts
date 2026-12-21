@@ -129,6 +129,8 @@ export interface ArModelInfo {
   size: [number, number, number] | null;
   /** Height of the model's lowest point above the floor origin, in metres (0 = sits exactly on it). */
   minY: number | null;
+  /** How far the model was moved to stand centred on the floor, in metres. Missing on older files. */
+  shift?: [number, number, number] | null;
 }
 
 export interface ModelAsset {

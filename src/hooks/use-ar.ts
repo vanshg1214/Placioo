@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { generateArModel, type GenerateStage } from "@/lib/ar/generate";
-import { DEFAULT_AR_CONFIG, parseArConfig, type ArConfig } from "@/lib/ar/schema";
+import { DEFAULT_AR_CONFIG, parseArConfig, type ArConfig, type ArPlacement } from "@/lib/ar/schema";
 import { arSourceHash } from "@/lib/ar/source-hash";
 import { getBackend, type UploadProgress } from "@/lib/data";
 import type { EditorConfig } from "@/lib/editor/schema";
@@ -13,8 +13,8 @@ import { productKeys } from "./use-products";
 const keys = {
   config: (productId: string) => ["ar-config", productId] as const,
   modelUrl: (productId: string, bakedAt: string) => ["ar-model-url", productId, bakedAt] as const,
-  currentHash: (transform: unknown, materials: unknown) =>
-    ["ar-current-hash", JSON.stringify(transform), JSON.stringify(materials)] as const,
+  currentHash: (transform: unknown, materials: unknown, placement: unknown) =>
+    ["ar-current-hash", JSON.stringify(transform), JSON.stringify(materials), placement] as const,
 };
 
 /** Signed URLs last an hour; refresh a little before that. */
@@ -68,11 +68,11 @@ export function useArModelUrl(productId: string, bakedAt: string | undefined) {
 }
 
 /** Fingerprint of the product's CURRENT edits, to compare with the one the AR file was built from. */
-export function useCurrentArHash(saved: EditorConfig | undefined) {
+export function useCurrentArHash(saved: EditorConfig | undefined, placement: ArPlacement | undefined) {
   return useQuery({
-    queryKey: keys.currentHash(saved?.transform, saved?.materials),
-    queryFn: () => arSourceHash(saved!.transform, saved!.materials),
-    enabled: saved !== undefined,
+    queryKey: keys.currentHash(saved?.transform, saved?.materials, placement),
+    queryFn: () => arSourceHash(saved!.transform, saved!.materials, placement!),
+    enabled: saved !== undefined && placement !== undefined,
     staleTime: Infinity,
   });
 }

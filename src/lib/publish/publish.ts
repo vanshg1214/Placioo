@@ -9,7 +9,7 @@ import { viewerLookFrom } from "@/lib/catalog/viewer-look";
 import type { DataBackend, PublishedSite, UsdzConverter } from "@/lib/data/types";
 import { parseEditorConfig } from "@/lib/editor/schema";
 import { AppError } from "@/lib/errors";
-import type { Product } from "@/types/domain";
+import type { ArModelInfo, Product } from "@/types/domain";
 
 export type PublishStep =
   | { step: "checking" }
@@ -103,7 +103,7 @@ export async function publishProject({
       const position = { current: index + 1, total: live.length, productName: product.name };
 
       onStep?.({ step: "preparing", ...position });
-      await ensureFreshArModel(backend, product, readBytes);
+      const arModel = await ensureFreshArModel(backend, product, readBytes);
 
       onStep?.({ step: "copying", ...position });
       const files = await backend.publish.stageProduct(projectId, version, product.id);
@@ -129,7 +129,7 @@ export async function publishProject({
         posterUrl: files.posterUrl,
         usdzUrl,
         ar: arConfig,
-        viewer: viewerLookFrom(parseEditorConfig(saved?.config)),
+        viewer: viewerLookFrom(parseEditorConfig(saved?.config), arModel.shift),
       });
     }
 
@@ -158,11 +158,11 @@ async function ensureFreshArModel(
   backend: PublishBackend,
   product: Product,
   readBytes: PublishOptions["readBytes"],
-): Promise<void> {
-  const saved = await backend.appearances.get(product.id);
+): Promise<ArModelInfo> {
+  const [saved, { placement }] = await Promise.all([backend.appearances.get(product.id), backend.ar.getConfig(product.id)]);
   const { transform, materials } = parseEditorConfig(saved?.config);
-  const current = await arSourceHash(transform, materials);
+  const current = await arSourceHash(transform, materials, placement);
 
-  if (product.model?.ar?.sourceHash === current) return;
-  await generateArModel({ backend, productId: product.id, readBytes });
+  if (product.model?.ar?.sourceHash === current) return product.model.ar;
+  return (await generateArModel({ backend, productId: product.id, readBytes })).info;
 }

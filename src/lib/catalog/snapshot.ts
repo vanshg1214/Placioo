@@ -195,6 +195,12 @@ function parseViewer(value: unknown): ViewerLook {
   };
 }
 
+/** Links published while AR inside Chrome (WebXR) was offered use Scene Viewer instead. */
+function parseArModes(modes: string): string {
+  const listed = modes.split(" ").map((mode) => (mode === "webxr" ? "scene-viewer" : mode));
+  return ["scene-viewer", "quick-look"].filter((mode) => listed.includes(mode)).join(" ");
+}
+
 function parseProduct(value: unknown): SharedProduct | null {
   const p = obj(value);
   const id = str(p.id);
@@ -218,10 +224,7 @@ function parseProduct(value: unknown): SharedProduct | null {
         ? {
             scale: ar.scale === "auto" ? "auto" : "fixed",
             placement: ar.placement === "wall" ? "wall" : "floor",
-            modes: str(ar.modes, "webxr scene-viewer quick-look")
-              .split(" ")
-              .filter((mode) => ["webxr", "scene-viewer", "quick-look"].includes(mode))
-              .join(" "),
+            modes: parseArModes(str(ar.modes, "scene-viewer quick-look")),
           }
         : null,
     viewer: parseViewer(p.viewer),

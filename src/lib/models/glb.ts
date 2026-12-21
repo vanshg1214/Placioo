@@ -23,9 +23,10 @@ export interface GltfJson {
   textures?: Array<{ source?: number; extensions?: Record<string, { source?: number }> }>;
   images?: Array<{ uri?: string; bufferView?: number; mimeType?: string }>;
   accessors?: GltfAccessor[];
-  bufferViews?: Array<{ buffer: number; byteOffset?: number; byteLength: number }>;
+  bufferViews?: Array<{ buffer: number; byteOffset?: number; byteLength: number; byteStride?: number; extensions?: Record<string, unknown> }>;
   buffers?: Array<{ uri?: string; byteLength: number }>;
   animations?: unknown[];
+  skins?: unknown[];
   extensionsUsed?: string[];
   extensionsRequired?: string[];
 }
@@ -50,6 +51,11 @@ export interface GltfAccessor {
   count: number;
   min?: number[];
   max?: number[];
+  componentType?: number;
+  normalized?: boolean;
+  bufferView?: number;
+  byteOffset?: number;
+  sparse?: unknown;
 }
 
 export interface ParsedGlb {

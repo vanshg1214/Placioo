@@ -1,3 +1,4 @@
+import type { ArPlacement } from "./schema";
 import type { MaterialOverride, TransformConfig } from "@/lib/editor/schema";
 
 /** JSON with object keys sorted, so equal data always serialises identically. */
@@ -13,11 +14,11 @@ function stableStringify(value: unknown): string {
 }
 
 /** Bump when the export itself changes, so older AR files are flagged as out of date. */
-const HASH_VERSION = 1;
+const HASH_VERSION = 2;
 
 /**
  * Fingerprint of everything that changes the exported AR file: the size/placement
- * and material edits. Lighting and camera edits are deliberately excluded, because
+ * and material edits, and floor or wall (only floor products are put on the floor). Lighting and camera edits are deliberately excluded, because
  * they never affect the AR file.
  *
  * It does NOT include any record id. Replacing a model already discards its AR
@@ -27,8 +28,9 @@ const HASH_VERSION = 1;
 export async function arSourceHash(
   transform: TransformConfig,
   materials: Record<string, MaterialOverride>,
+  placement: ArPlacement,
 ): Promise<string> {
-  const bytes = new TextEncoder().encode(stableStringify({ version: HASH_VERSION, transform, materials }));
+  const bytes = new TextEncoder().encode(stableStringify({ version: HASH_VERSION, transform, materials, placement }));
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

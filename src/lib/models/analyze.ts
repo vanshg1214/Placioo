@@ -1,5 +1,5 @@
 import type { ModelStats } from "@/types/domain";
-import type { GltfJson, GltfNode, GltfPrimitive } from "./glb";
+import type { GltfAccessor, GltfJson, GltfNode, GltfPrimitive } from "./glb";
 import { readImageSize } from "./image-size";
 
 type Mat4 = number[]; // column-major, as in glTF
@@ -85,40 +85,11 @@ interface Geometry {
   bounds: Bounds | null;
 }
 
-function measureGeometry(json: GltfJson): Geometry {
+/** Calls `onPrimitive` for every mesh part placed in the default scene, with its world transform. */
+function forEachPrimitive(json: GltfJson, onPrimitive: (primitive: GltfPrimitive, world: Mat4) => void): void {
   const nodes = json.nodes ?? [];
   const meshes = json.meshes ?? [];
-  const accessors = json.accessors ?? [];
-
-  let triangles = 0;
-  let vertices = 0;
-  let bounds: Bounds | null = null;
   let visits = 0;
-
-  function addPrimitive(primitive: GltfPrimitive, world: Mat4): void {
-    const position = accessors[primitive.attributes?.POSITION ?? -1];
-    if (!position) return;
-
-    const indexCount = primitive.indices === undefined ? undefined : accessors[primitive.indices]?.count;
-    triangles += trianglesIn(primitive.mode ?? 4, indexCount ?? position.count);
-    vertices += position.count;
-
-    if (position.min?.length === 3 && position.max?.length === 3) {
-      for (const x of [position.min[0], position.max[0]]) {
-        for (const y of [position.min[1], position.max[1]]) {
-          for (const z of [position.min[2], position.max[2]]) {
-            const [wx, wy, wz] = transformPoint(world, x, y, z);
-            bounds = bounds
-              ? {
-                  min: [Math.min(bounds.min[0], wx), Math.min(bounds.min[1], wy), Math.min(bounds.min[2], wz)],
-                  max: [Math.max(bounds.max[0], wx), Math.max(bounds.max[1], wy), Math.max(bounds.max[2], wz)],
-                }
-              : { min: [wx, wy, wz], max: [wx, wy, wz] };
-          }
-        }
-      }
-    }
-  }
 
   function visit(index: number, parent: Mat4, depth: number): void {
     const node = nodes[index];
@@ -127,14 +98,124 @@ function measureGeometry(json: GltfJson): Geometry {
 
     const world = multiply(parent, localMatrix(node));
     if (node.mesh !== undefined) {
-      for (const primitive of meshes[node.mesh]?.primitives ?? []) addPrimitive(primitive, world);
+      for (const primitive of meshes[node.mesh]?.primitives ?? []) onPrimitive(primitive, world);
     }
     for (const child of node.children ?? []) visit(child, world, depth + 1);
   }
 
   for (const root of rootNodeIndices(json)) visit(root, IDENTITY, 0);
+}
+
+function extend(bounds: Bounds | null, [x, y, z]: readonly [number, number, number]): Bounds {
+  if (!bounds) return { min: [x, y, z], max: [x, y, z] };
+  bounds.min = [Math.min(bounds.min[0], x), Math.min(bounds.min[1], y), Math.min(bounds.min[2], z)];
+  bounds.max = [Math.max(bounds.max[0], x), Math.max(bounds.max[1], y), Math.max(bounds.max[2], z)];
+  return bounds;
+}
+
+/** What one stored unit is worth: compact files store whole numbers that stand for -1 to 1. */
+function unitOf(accessor: GltfAccessor): number {
+  if (!accessor.normalized) return 1;
+  return { 5120: 1 / 127, 5121: 1 / 255, 5122: 1 / 32767, 5123: 1 / 65535 }[accessor.componentType ?? 5126] ?? 1;
+}
+
+/** The eight corners of a part's own box, placed in the world; null when the file doesn't state the box. */
+function worldCorners(position: GltfAccessor, world: Mat4): Array<[number, number, number]> | null {
+  const { min, max } = position;
+  if (min?.length !== 3 || max?.length !== 3) return null;
+  const unit = unitOf(position);
+  const corners: Array<[number, number, number]> = [];
+  for (const x of [min[0], max[0]]) {
+    for (const y of [min[1], max[1]]) {
+      for (const z of [min[2], max[2]]) corners.push(transformPoint(world, x * unit, y * unit, z * unit));
+    }
+  }
+  return corners;
+}
+
+function measureGeometry(json: GltfJson): Geometry {
+  const accessors = json.accessors ?? [];
+  let triangles = 0;
+  let vertices = 0;
+  let bounds: Bounds | null = null;
+
+  forEachPrimitive(json, (primitive, world) => {
+    const position = accessors[primitive.attributes?.POSITION ?? -1];
+    if (!position) return;
+
+    const indexCount = primitive.indices === undefined ? undefined : accessors[primitive.indices]?.count;
+    triangles += trianglesIn(primitive.mode ?? 4, indexCount ?? position.count);
+    vertices += position.count;
+    for (const corner of worldCorners(position, world) ?? []) bounds = extend(bounds, corner);
+  });
 
   return { triangles, vertices, bounds };
+}
+
+/** True when a box stays a box: no rotation other than quarter turns. */
+function keepsBoxes(m: Mat4): boolean {
+  return [0, 4, 8].every((column) => {
+    const values = [m[column], m[column + 1], m[column + 2]].map(Math.abs);
+    const largest = Math.max(...values);
+    return values.filter((value) => value > largest * 1e-6).length <= 1;
+  });
+}
+
+const COMPONENT_READERS: Record<number, { bytes: number; read: (view: DataView, at: number) => number }> = {
+  5120: { bytes: 1, read: (view, at) => view.getInt8(at) },
+  5121: { bytes: 1, read: (view, at) => view.getUint8(at) },
+  5122: { bytes: 2, read: (view, at) => view.getInt16(at, true) },
+  5123: { bytes: 2, read: (view, at) => view.getUint16(at, true) },
+  5126: { bytes: 4, read: (view, at) => view.getFloat32(at, true) },
+};
+
+/**
+ * Like `measureBounds`, but never larger than the model really is.
+ *
+ * Boxes around rotated parts stick out past the part itself, which would leave a
+ * product hovering when its "lowest point" is put on the floor. Rotated parts are
+ * therefore measured vertex by vertex. Null when that can't be done reliably
+ * (compressed geometry, skeletons, instancing).
+ */
+export function measureExactBounds(json: GltfJson, bin: Uint8Array | null): Bounds | null {
+  if (json.skins?.length || json.extensionsUsed?.includes("EXT_mesh_gpu_instancing")) return null;
+  const view = bin ? new DataView(bin.buffer, bin.byteOffset, bin.byteLength) : null;
+  let bounds: Bounds | null = null;
+  let reliable = true;
+
+  forEachPrimitive(json, (primitive, world) => {
+    if (!reliable) return;
+    const position = json.accessors?.[primitive.attributes?.POSITION ?? -1];
+    if (!position) return;
+
+    const corners = keepsBoxes(world) ? worldCorners(position, world) : null;
+    if (corners) {
+      for (const corner of corners) bounds = extend(bounds, corner);
+      return;
+    }
+
+    const bufferView = json.bufferViews?.[position.bufferView ?? -1];
+    const reader = COMPONENT_READERS[position.componentType ?? 0];
+    const compressed = primitive.extensions?.KHR_draco_mesh_compression || bufferView?.extensions;
+    if (!view || !bufferView || !reader || compressed || position.sparse || bufferView.buffer !== 0 || json.buffers?.[0]?.uri) {
+      reliable = false;
+      return;
+    }
+    const start = (bufferView.byteOffset ?? 0) + (position.byteOffset ?? 0);
+    const stride = bufferView.byteStride ?? reader.bytes * 3;
+    if (start + stride * (position.count - 1) + reader.bytes * 3 > view.byteLength) {
+      reliable = false;
+      return;
+    }
+    const unit = unitOf(position);
+    for (let i = 0; i < position.count; i += 1) {
+      const at = start + i * stride;
+      const [x, y, z] = [0, 1, 2].map((axis) => reader.read(view, at + axis * reader.bytes) * unit);
+      bounds = extend(bounds, transformPoint(world, x, y, z));
+    }
+  });
+
+  return reliable ? bounds : null;
 }
 
 function decodeBase64(base64: string): Uint8Array | null {

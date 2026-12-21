@@ -13,24 +13,29 @@ const DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (K
 
 describe("AR settings", () => {
   it("defaults to true size on the floor with every platform on", () => {
-    expect(DEFAULT_AR_CONFIG).toEqual({ scale: "fixed", placement: "floor", webxr: true, sceneViewer: true, quickLook: true });
-    expect(arModes(DEFAULT_AR_CONFIG)).toBe("scene-viewer webxr quick-look");
+    expect(DEFAULT_AR_CONFIG).toEqual({ scale: "fixed", placement: "floor", sceneViewer: true, quickLook: true });
+    expect(arModes(DEFAULT_AR_CONFIG)).toBe("scene-viewer quick-look");
   });
 
   it("repairs bad fields individually and never throws", () => {
     for (const input of [null, undefined, 3, "x", []]) expect(() => parseArConfig(input)).not.toThrow();
-    const config = parseArConfig({ scale: "huge", placement: "wall", webxr: "yes" });
-    expect(config).toMatchObject({ scale: "fixed", placement: "wall", webxr: true });
+    const config = parseArConfig({ scale: "huge", placement: "wall", quickLook: "yes" });
+    expect(config).toMatchObject({ scale: "fixed", placement: "wall", quickLook: true });
   });
 
   it("never allows every platform to be switched off", () => {
-    const config = parseArConfig({ webxr: false, sceneViewer: false, quickLook: false });
-    expect(arModes(config)).toBe("scene-viewer webxr quick-look");
+    const config = parseArConfig({ sceneViewer: false, quickLook: false });
+    expect(arModes(config)).toBe("scene-viewer quick-look");
   });
 
   it("lists only the enabled platforms, in priority order", () => {
-    expect(arModes(parseArConfig({ webxr: false }))).toBe("scene-viewer quick-look");
-    expect(arModes(parseArConfig({ sceneViewer: false, quickLook: false }))).toBe("webxr");
+    expect(arModes(parseArConfig({ sceneViewer: false }))).toBe("quick-look");
+    expect(arModes(parseArConfig({ quickLook: false }))).toBe("scene-viewer");
+  });
+
+  it("never uses WebXR, and keeps Android on for settings saved when it did", () => {
+    expect(arModes(parseArConfig({ webxr: true, sceneViewer: false, quickLook: true }))).toBe("scene-viewer quick-look");
+    expect(arModes(parseArConfig({ webxr: false, sceneViewer: false, quickLook: true }))).toBe("quick-look");
   });
 });
 
@@ -38,16 +43,17 @@ describe("source hash", () => {
   const transform = createDefaultConfig().transform;
 
   it("is stable for identical edits regardless of key order", async () => {
-    const a = await arSourceHash(transform, { "0:A": { roughness: 0.2, metalness: 1 } });
-    const b = await arSourceHash({ ...transform }, { "0:A": { metalness: 1, roughness: 0.2 } });
+    const a = await arSourceHash(transform, { "0:A": { roughness: 0.2, metalness: 1 } }, "floor");
+    const b = await arSourceHash({ ...transform }, { "0:A": { metalness: 1, roughness: 0.2 } }, "floor");
     expect(a).toBe(b);
     expect(a).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("changes when size or materials change", async () => {
-    const base = await arSourceHash(transform, {});
-    expect(await arSourceHash({ ...transform, scale: 2 }, {})).not.toBe(base);
-    expect(await arSourceHash(transform, { "0:A": { roughness: 0.5 } })).not.toBe(base);
+    const base = await arSourceHash(transform, {}, "floor");
+    expect(await arSourceHash({ ...transform, scale: 2 }, {}, "floor")).not.toBe(base);
+    expect(await arSourceHash(transform, { "0:A": { roughness: 0.5 } }, "floor")).not.toBe(base);
+    expect(await arSourceHash(transform, {}, "wall")).not.toBe(base); // only floor products are put on the floor
   });
 });
 
@@ -166,6 +172,12 @@ describe("AR checklist", () => {
     const item = buildArChecklist({ ...input, stats: { ...stats, extensionsUsed: ["KHR_materials_transmission"] } }).find((i) => i.id === "iphone")!;
     expect(item.status).toBe("warn");
     expect(item.detail).toContain("glass-like transparency");
+  });
+
+  it("warns about compression Google's AR app may not open", () => {
+    const item = buildArChecklist({ ...input, stats: { ...stats, extensionsUsed: ["EXT_texture_webp"] } }).find((i) => i.id === "android")!;
+    expect(item.status).toBe("warn");
+    expect(item.detail).toContain("WebP");
   });
 
   it("explains that localhost is unreachable from a phone", () => {

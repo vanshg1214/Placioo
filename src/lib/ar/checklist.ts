@@ -1,4 +1,4 @@
-import { MODEL_LIMITS, QUICK_LOOK_RISKY_EXTENSIONS } from "@/lib/models/constants";
+import { MODEL_LIMITS, QUICK_LOOK_RISKY_EXTENSIONS, SCENE_VIEWER_RISKY_EXTENSIONS } from "@/lib/models/constants";
 import { formatBytes, formatCompact, formatDimensions } from "@/lib/utils/format";
 import type { ArModelInfo, ModelStats } from "@/types/domain";
 import type { ArPlacement } from "./schema";
@@ -133,7 +133,15 @@ export function buildArChecklist(input: ChecklistInput): CheckItem[] {
       : { id: "iphone", status: "pass", title: "iPhone material support", detail: "Only features iPhone AR handles well." },
   );
 
-  // 8. Can a phone actually reach this page?
+  // 8. Google's AR app downloads the file itself and may not read every kind of compression.
+  const unreadable = stats.extensionsUsed.filter((name) => name in SCENE_VIEWER_RISKY_EXTENSIONS).map((name) => SCENE_VIEWER_RISKY_EXTENSIONS[name]);
+  items.push(
+    unreadable.length > 0
+      ? { id: "android", status: "warn", title: "Android AR support", detail: `Uses ${unreadable.join(", ")}, which Google's AR app may not open. Export the model again without it, with JPG or PNG textures.` }
+      : { id: "android", status: "pass", title: "Android AR support", detail: "Nothing in the file that Google's AR app is known to refuse." },
+  );
+
+  // 9. Can a phone actually reach this page?
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname) || origin.hostname.endsWith(".localhost");
   if (local) {
     items.push({ id: "reach", status: "warn", title: "Reachable from a phone", detail: "This page is running on your computer (localhost), which phones can't open. Use your deployed site or a secure tunnel to test on a phone." });

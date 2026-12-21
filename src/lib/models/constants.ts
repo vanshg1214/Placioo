@@ -70,3 +70,10 @@ export const WIDELY_SUPPORTED_EXTENSIONS: ReadonlySet<string> = new Set([
   "EXT_meshopt_compression",
   "EXT_texture_webp",
 ]);
+
+/** Compression that Google's Scene Viewer (Android AR) may not read. */
+export const SCENE_VIEWER_RISKY_EXTENSIONS: Record<string, string> = {
+  EXT_meshopt_compression: "meshopt compression",
+  KHR_texture_basisu: "KTX2 textures",
+  EXT_texture_webp: "WebP textures",
+};

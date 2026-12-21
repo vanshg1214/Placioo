@@ -78,8 +78,8 @@ export function ArSettingsCard({ product, config }: { product: Product; config: 
     saveConfig.mutate(patch, { onError: (error) => toast.error(getErrorMessage(error)) });
 
   // At least one platform must stay on, or AR could never start anywhere.
-  const platformsOn = [config.webxr, config.sceneViewer, config.quickLook].filter(Boolean).length;
-  const platform = (key: "webxr" | "sceneViewer" | "quickLook", label: string, description: string) => (
+  const platformsOn = [config.sceneViewer, config.quickLook].filter(Boolean).length;
+  const platform = (key: "sceneViewer" | "quickLook", label: string, description: string) => (
     <ToggleRow
       label={label}
       note={platformsOn === 1 && config[key] ? `${description} (At least one platform must stay on.)` : description}
@@ -116,10 +116,9 @@ export function ArSettingsCard({ product, config }: { product: Product; config: 
 
       <PanelSection className="p-0"
         title="Phones to support"
-        note="Keep these on unless you have a reason. The first one that works on a phone is used."
+        note="Keep both on unless you have a reason."
       >
-        {platform("sceneViewer", "Android: Google Scene Viewer", "Google's AR app. Keeps products steadiest, so it's used first.")}
-        {platform("webxr", "Android: in the browser", "A backup inside Chrome. Products can drift a little.")}
+        {platform("sceneViewer", "Android", "Google's AR app. It finds the floor first, then places the product on it.")}
         {platform("quickLook", "iPhone and iPad", "Apple's AR Quick Look, opened from Safari.")}
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Smartphone className="size-3.5" aria-hidden /> Computers show the 3D view and a QR code instead.

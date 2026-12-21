@@ -16,9 +16,7 @@ export const arConfigSchema = z.object({
   scale: z.enum(AR_SCALE_MODES).catch("fixed"),
   /** `floor`: sits on the ground. `wall`: hangs on a vertical surface. */
   placement: z.enum(AR_PLACEMENTS).catch("floor"),
-  /** Android Chrome in-browser AR. */
-  webxr: z.boolean().catch(true),
-  /** Android's Google Scene Viewer app (works on more phones than WebXR). */
+  /** Android: Google's Scene Viewer app. */
   sceneViewer: z.boolean().catch(true),
   /** iPhone and iPad AR Quick Look. */
   quickLook: z.boolean().catch(true),
@@ -33,19 +31,18 @@ export function parseArConfig(input: unknown): ArConfig {
   const parsed = arConfigSchema.safeParse(input);
   if (!parsed.success) return { ...DEFAULT_AR_CONFIG }; // not an object at all (null, a number, an array…)
   const config = parsed.data;
-  return config.webxr || config.sceneViewer || config.quickLook ? config : { ...config, webxr: true, sceneViewer: true, quickLook: true };
+  // Settings saved when AR inside Chrome (WebXR) was an option: Android stays on, through Scene Viewer.
+  if ((input as { webxr?: unknown }).webxr === true) config.sceneViewer = true;
+  return config.sceneViewer || config.quickLook ? config : { ...config, sceneViewer: true, quickLook: true };
 }
 
 /**
- * Value for model-viewer's `ar-modes` attribute, in priority order.
+ * Value for model-viewer's `ar-modes` attribute.
  *
- * Scene Viewer goes first on Android because it holds products steadier:
- * model-viewer's WebXR mode never creates an AR anchor, so the product slides
- * whenever the phone corrects its map of the room, most visibly when it's big.
- * `sceneViewerWorks: false` is for files Scene Viewer can't open.
+ * WebXR is left out on purpose: model-viewer never anchors the product there,
+ * so it slides whenever the phone corrects its map of the room. Scene Viewer
+ * and Quick Look find a real surface first and hold the product to it.
  */
-export function arModes(config: ArConfig, sceneViewerWorks = true): string {
-  const webxr = config.webxr && "webxr";
-  const sceneViewer = config.sceneViewer && "scene-viewer";
-  return [...(sceneViewerWorks ? [sceneViewer, webxr] : [webxr, sceneViewer]), config.quickLook && "quick-look"].filter(Boolean).join(" ");
+export function arModes(config: ArConfig): string {
+  return [config.sceneViewer && "scene-viewer", config.quickLook && "quick-look"].filter(Boolean).join(" ");
 }

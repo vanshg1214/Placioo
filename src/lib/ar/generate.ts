@@ -46,13 +46,14 @@ export async function generateArModel({
   // What the user saved in the editor (defaults if they never opened it).
   const saved = await backend.appearances.get(productId);
   const { transform, materials } = parseEditorConfig(saved?.config);
+  const { placement } = await backend.ar.getConfig(productId);
 
   onStage?.("downloading");
   const original = await readBytes(await backend.products.getModelUrl(productId));
 
   onStage?.("baking");
-  const { glb, report } = bakeArModel({ glb: original, transform, materials });
-  const sourceHash = await arSourceHash(transform, materials);
+  const { glb, report } = bakeArModel({ glb: original, transform, materials, ground: placement === "floor" });
+  const sourceHash = await arSourceHash(transform, materials, placement);
 
   onStage?.("uploading");
   const info = await backend.ar.saveModel(
@@ -67,6 +68,7 @@ export async function generateArModel({
       },
       size: report.size,
       minY: report.minY,
+      shift: report.shift,
     },
     onProgress,
   );

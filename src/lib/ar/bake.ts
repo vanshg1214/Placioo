@@ -1,6 +1,6 @@
 import { APP_NAME } from "@/lib/constants";
-import { measureBounds } from "@/lib/models/analyze";
-import { buildGlb, parseGlb, type GltfJson } from "@/lib/models/glb";
+import { measureBounds, measureExactBounds } from "@/lib/models/analyze";
+import { buildGlb, parseGlb, type GltfJson, type GltfNode } from "@/lib/models/glb";
 import type { MaterialOverride, TransformConfig } from "@/lib/editor/schema";
 
 /**
@@ -16,7 +16,8 @@ import type { MaterialOverride, TransformConfig } from "@/lib/editor/schema";
  *    carries the transform, so geometry is never touched (and compressed
  *    meshes, Draco/meshopt, stay compressed),
  *  - materials: factors on the material records are rewritten,
- *  - hidden materials: their primitives are removed.
+ *  - hidden materials: their primitives are removed,
+ *  - floor products: the base is put exactly on the floor, centred on the origin.
  * The original file is never modified; the result is a new GLB.
  */
 
@@ -24,6 +25,11 @@ export interface BakeInput {
   glb: Uint8Array;
   transform: TransformConfig;
   materials: Record<string, MaterialOverride>;
+  /**
+   * Put the base on the floor, centred. AR apps hold a product by its origin, so
+   * one whose origin is elsewhere hovers, sinks, or swings as you walk around it.
+   */
+  ground?: boolean;
 }
 
 export interface BakeReport {
@@ -36,6 +42,8 @@ export interface BakeReport {
   size: [number, number, number] | null;
   /** Height of the exported model's lowest point above y = 0, in metres. */
   minY: number | null;
+  /** How far grounding moved the model, in metres; null when it didn't need to (or couldn't be measured). */
+  shift: [number, number, number] | null;
 }
 
 export interface BakeResult {
@@ -84,24 +92,21 @@ export function eulerToQuaternion(rotationDegrees: readonly [number, number, num
 const isIdentity = (t: TransformConfig) =>
   t.scale === 1 && t.position.every((v) => v === 0) && t.rotation.every((v) => v === 0);
 
-/** Wraps the default scene's root nodes in one node carrying the transform. */
-function applyTransform(json: GltfJson, transform: TransformConfig): void {
+/** Wraps the default scene's root nodes in one node that places them. */
+function wrapScene(json: GltfJson, name: string, placement: Pick<GltfNode, "translation" | "rotation" | "scale">): void {
   json.nodes ??= [];
   json.scenes ??= [{ nodes: json.nodes.map((_, index) => index).filter((index) => !json.nodes?.some((node) => node.children?.includes(index))) }];
   const sceneIndex = json.scene ?? 0;
   const scene = json.scenes[sceneIndex] ?? json.scenes[0];
   const roots = scene.nodes ?? [];
 
-  const wrapper = {
-    name: "AR root",
-    translation: [...transform.position],
-    rotation: eulerToQuaternion(transform.rotation),
-    scale: [transform.scale, transform.scale, transform.scale],
-    children: roots,
-  };
+  const wrapper = { name, ...placement, children: roots };
   json.nodes.push(wrapper);
   scene.nodes = [json.nodes.length - 1];
 }
+
+/** Moves less than this (0.1 mm) are invisible and not worth another node. */
+const SHIFT_TOLERANCE = 0.0001;
 
 function parseKey(key: string): { index: number; name: string } | null {
   const match = /^(\d+):(.*)$/.exec(key);
@@ -158,10 +163,10 @@ function hideMaterial(json: GltfJson, materialIndex: number): number {
 }
 
 /** Applies the editor's asset edits to a copy of the GLB. Pure; throws only if the GLB itself is invalid. */
-export function bakeArModel({ glb, transform, materials }: BakeInput): BakeResult {
+export function bakeArModel({ glb, transform, materials, ground = false }: BakeInput): BakeResult {
   const { json: source, bin } = parseGlb(glb);
   const json = structuredClone(source);
-  const report: BakeReport = { materialsEdited: 0, partsHidden: 0, transformApplied: false, skipped: [], size: null, minY: null };
+  const report: BakeReport = { materialsEdited: 0, partsHidden: 0, transformApplied: false, skipped: [], size: null, minY: null, shift: null };
 
   // Materials first: indices refer to the original arrays and must not shift.
   const toHide: number[] = [];
@@ -189,14 +194,29 @@ export function bakeArModel({ glb, transform, materials }: BakeInput): BakeResul
   for (const index of toHide) report.partsHidden += hideMaterial(json, index);
 
   if (!isIdentity(transform)) {
-    applyTransform(json, transform);
+    wrapScene(json, "AR root", {
+      translation: [...transform.position],
+      rotation: eulerToQuaternion(transform.rotation),
+      scale: [transform.scale, transform.scale, transform.scale],
+    });
     report.transformApplied = true;
+  }
+
+  if (ground) {
+    const at = measureExactBounds(json, bin);
+    if (at) {
+      const shift: [number, number, number] = [-(at.min[0] + at.max[0]) / 2, -at.min[1], -(at.min[2] + at.max[2]) / 2];
+      if (shift.some((metres) => Math.abs(metres) > SHIFT_TOLERANCE)) {
+        wrapScene(json, "AR floor", { translation: shift });
+        report.shift = shift;
+      }
+    }
   }
 
   json.asset = { ...json.asset, version: "2.0", generator: APP_NAME };
 
   // Measure what we actually produced, rather than trusting the maths that produced it.
-  const bounds = measureBounds(json);
+  const bounds = (ground ? measureExactBounds(json, bin) : null) ?? measureBounds(json);
   if (bounds) {
     report.size = [bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1], bounds.max[2] - bounds.min[2]];
     report.minY = bounds.min[1];

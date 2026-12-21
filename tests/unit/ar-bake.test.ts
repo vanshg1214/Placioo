@@ -4,7 +4,7 @@ import { bakeArModel, eulerToQuaternion, hexToLinear } from "@/lib/ar/bake";
 import { APP_NAME } from "@/lib/constants";
 import { groundedPosition, sizeOf, transformedBounds } from "@/lib/editor/geometry";
 import type { TransformConfig } from "@/lib/editor/schema";
-import { analyzeGltf } from "@/lib/models/analyze";
+import { analyzeGltf, measureExactBounds } from "@/lib/models/analyze";
 import { buildGlb, parseGlb, type GltfJson } from "@/lib/models/glb";
 import { makeGlb } from "./helpers/glb-builder";
 
@@ -115,6 +115,56 @@ describe("bakeArModel: transform", () => {
     const scene = json.scenes![json.scene ?? 0];
     expect(scene.nodes).toEqual([json.nodes!.length - 1]);
     expect(json.nodes!.at(-1)!.children).toEqual([0]);
+  });
+});
+
+describe("bakeArModel: standing on the floor", () => {
+  const onFloor = (glb: Uint8Array, transform = identity) => bakeArModel({ glb, transform, materials: {}, ground: true });
+  const boundsOf = (glb: Uint8Array) => measureExactBounds(parseGlb(glb).json, parseGlb(glb).bin)!;
+
+  /** A thin diamond (corners on the axes): turned 45°, it is much smaller than the box around it. */
+  function diamond(json: Partial<GltfJson> = {}): Uint8Array {
+    const positions = new Float32Array([1, 0, 0, 0, 1, 0, -1, 0, 0, 0, -1, 0]);
+    const bin = new Uint8Array(positions.buffer);
+    return buildGlb(
+      {
+        asset: { version: "2.0" },
+        scenes: [{ nodes: [0] }],
+        nodes: [{ mesh: 0, rotation: eulerToQuaternion([0, 0, 45]) }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+        accessors: [{ bufferView: 0, componentType: 5126, count: 4, min: [-1, -1, 0], max: [1, 1, 0] }],
+        bufferViews: [{ buffer: 0, byteLength: bin.byteLength }],
+        buffers: [{ byteLength: bin.byteLength }],
+        ...json,
+      },
+      bin,
+    );
+  }
+
+  it("grounds and centres a product that floats off to one side", () => {
+    const { glb, report } = onFloor(makeGlb({ size: 2 }), { ...identity, position: [3, 0.5, -4] });
+    close(report.shift!, [-4, -0.5, 3]);
+    expect(report.minY).toBeCloseTo(0, 6);
+    close(boundsOf(glb).min, [-1, 0, -1]);
+    close(boundsOf(glb).max, [1, 2, 1]);
+  });
+
+  it("measures rotated parts by their real shape, so they don't hover", () => {
+    const { glb, report } = onFloor(diamond());
+    close(report.shift!, [0, Math.SQRT1_2, 0]); // the box around it would have said 1.41
+    expect(boundsOf(glb).min[1]).toBeCloseTo(0, 6);
+  });
+
+  it("leaves a product alone when it already stands right, or can't be measured reliably", () => {
+    const grounded = onFloor(onFloor(makeGlb({ size: 1 })).glb);
+    expect(grounded.report.shift).toBeNull();
+    for (const unmeasurable of [{ skins: [{}] }, { accessors: [{ componentType: 5126, count: 4, min: [-1, -1, 0], max: [1, 1, 0] }] }]) {
+      expect(onFloor(diamond(unmeasurable)).report.shift).toBeNull();
+    }
+  });
+
+  it("doesn't move wall products", () => {
+    expect(bake(makeGlb({ size: 1 }), {}, { ...identity, position: [0, 1, 0] }).report.shift).toBeNull();
   });
 });
 

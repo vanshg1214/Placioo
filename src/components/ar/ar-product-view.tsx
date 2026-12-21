@@ -35,7 +35,7 @@ export function ArProductView({ projectId, productId }: { projectId: string; pro
 
   // What the user saved in the editor; defaults if they never opened it.
   const saved = useMemo(() => appearance.data?.config ?? createDefaultConfig(), [appearance.data]);
-  const currentHash = useCurrentArHash(appearance.isSuccess ? saved : undefined);
+  const currentHash = useCurrentArHash(appearance.isSuccess ? saved : undefined, config.data?.placement);
   const upToDate = model?.ar && currentHash.data ? model.ar.sourceHash === currentHash.data : null;
 
   const device = useDevice();

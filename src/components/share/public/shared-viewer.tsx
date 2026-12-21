@@ -13,7 +13,6 @@ export function arConfigOf(product: SharedProduct) {
     ...DEFAULT_AR_CONFIG,
     scale: product.ar?.scale ?? DEFAULT_AR_CONFIG.scale,
     placement: product.ar?.placement ?? DEFAULT_AR_CONFIG.placement,
-    webxr: modes.includes("webxr"),
     sceneViewer: modes.includes("scene-viewer"),
     quickLook: modes.includes("quick-look"),
   };
