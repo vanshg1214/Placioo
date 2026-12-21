@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 
 import type { ModelViewerElement } from "@/components/ar/ar-viewer";
+import { useFloorAr } from "@/components/ar/floor-ar";
 import { useDevice } from "@/hooks/use-device";
 import { describeArSupport } from "@/lib/ar/device";
 import type { SharedProduct } from "@/lib/catalog/snapshot";
@@ -16,7 +17,10 @@ import { qrTargetUrl } from "@/lib/share/qr-target";
 /**
  * The one button a shared product has: it starts AR.
  *
- *  - Phone that can do AR: starts it straight away (Scene Viewer / Quick Look).
+ *  - Android: our own AR for products that stand on the floor (steadier than the
+ *    viewer's), else the viewer's. Inside another website, the product page opens
+ *    first, because a frame can't use the camera.
+ *  - iPhone: AR Quick Look.
  *  - Computer: shows a QR code to scan with a phone.
  *  - Phone that can't (in-app browser, old device): says why and what to do.
  */
@@ -45,12 +49,33 @@ export function PublicArButton({
 }) {
   const device = useDevice();
   const [panel, setPanel] = useState<"qr" | "help" | null>(null);
+  const [problem, setProblem] = useState<{ title: string; message: string } | null>(null);
+  const floorAr = useFloorAr({
+    modelUrl: product.model.url,
+    resizable: product.ar?.scale === "auto",
+    enabled: product.ar?.placement === "floor" && product.ar.modes.includes("webxr"),
+  });
   if (!product.ar) return null;
 
-  const support = device ? describeArSupport({ device, arEnabled: true, hasArModel: true, canActivateAr: canActivate }) : null;
+  const support = device ? describeArSupport({ device, arEnabled: true, hasArModel: true, canActivateAr: canActivate || floorAr.start ? true : canActivate }) : null;
+  const help = problem ?? (floorAr.modelFailed ? { title: "The product couldn't be loaded", message: "Check your internet connection, then try again." } : support);
 
-  function start() {
+  async function start() {
     if (!support) return;
+    setProblem(null);
+    if (device?.platform === "android" && support.state === "ready" && window.self !== window.top) {
+      window.open(`${pageUrl}?ar=1`, "_blank", "noopener");
+      return;
+    }
+    if (floorAr.start && support.state === "ready") {
+      setPanel(null);
+      const result = await floorAr.start();
+      if (result === "started") return onStart?.();
+      if (result === "denied") {
+        setProblem({ title: "AR needs your camera", message: "Tap the icon next to the web address, allow the camera and AR, then try again." });
+        return setPanel("help");
+      }
+    }
     if (support.state === "scan") return setPanel("qr");
     if (support.state === "ready" && canActivate && viewer?.activateAR) {
       onStart?.();
@@ -64,7 +89,7 @@ export function PublicArButton({
     <div className={cn("relative", className)}>
       <button
         type="button"
-        onClick={start}
+        onClick={() => void start()}
         className={cn(
           "flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--pub-accent)] px-5 text-[0.9375rem] font-semibold text-[var(--pub-accent-text)] outline-none transition-[filter,box-shadow] hover:brightness-110 focus-visible:ring-4 focus-visible:ring-[var(--pub-accent)]/25",
           highlight && "ring-4 ring-[var(--pub-accent)]/20",
@@ -74,15 +99,20 @@ export function PublicArButton({
         {label}
       </button>
 
-      {panel && support && (
+      {floorAr.screen}
+
+      {(panel || floorAr.modelFailed) && support && help && (
         <div
           role="dialog"
-          aria-label={support.title}
+          aria-label={panel === "qr" ? support.title : help.title}
           className="absolute inset-x-0 top-full z-20 mt-2 rounded-xl border border-black/10 bg-white p-4 text-[#18181b] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.25)]"
         >
           <button
             type="button"
-            onClick={() => setPanel(null)}
+            onClick={() => {
+              setPanel(null);
+              floorAr.dismissFailure();
+            }}
             aria-label="Close"
             className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-[#71717a] hover:bg-[#f4f4f5]"
           >
@@ -98,8 +128,8 @@ export function PublicArButton({
             </div>
           ) : (
             <div className="pr-6">
-              <p className="text-sm font-semibold">{support.title}</p>
-              <p className="mt-1 text-[0.8125rem] leading-relaxed text-[#52525b]">{support.message}</p>
+              <p className="text-sm font-semibold">{help.title}</p>
+              <p className="mt-1 text-[0.8125rem] leading-relaxed text-[#52525b]">{help.message}</p>
             </div>
           )}
         </div>
