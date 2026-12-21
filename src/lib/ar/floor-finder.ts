@@ -36,11 +36,11 @@ export const FLOOR_RULES = {
   /** How long the height must hold still, and by how much it may vary. */
   settleMs: 900,
   heightSpread: 0.02,
-  minSamples: 15,
+  minSamples: 10,
   /** How far apart the phone's viewpoints must be before depth can be trusted. */
   minTravel: 0.12,
   /** A gap in sight of the floor longer than this starts the wait again. */
-  maxGapMs: 400,
+  maxGapMs: 600,
 } as const;
 
 export class FloorFinder {

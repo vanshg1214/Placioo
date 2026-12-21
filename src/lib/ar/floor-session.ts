@@ -52,7 +52,7 @@ export type FloorArStatus =
   | { phase: "placed"; tracking: boolean };
 
 export interface FloorArSession {
-  /** Puts the product where the ring is. Does nothing unless the floor is ready. */
+  /** Puts the product where the ring is, as soon as the floor is ready (forgotten if that takes too long). */
   place(): void;
   /** Picks the product up again to choose another spot. */
   move(): void;
@@ -75,6 +75,8 @@ interface FloorArOptions {
 const SCALE_LIMITS = [0.25, 4] as const;
 /** Consecutive frames without a position before saying the room was lost. */
 const LOST_FRAMES = 15;
+/** How long a tap on "Place here" stays valid: the tap itself can shake the phone out of "ready" for a moment. */
+const PLACE_REQUEST_MS = 1500;
 const UP = new Vector3(0, 1, 0);
 
 /** Can this browser run it? (Android Chrome with Google Play Services for AR.) */
@@ -218,7 +220,7 @@ export async function startFloorAr({ modelUrl, overlay, resizable, onStatus, onE
     let product: Group | null = null;
     let mixer: AnimationMixer | null = null;
     let phase: "finding" | "placed" = "finding";
-    let placeRequested = false;
+    let placeRequestedAt: number | null = null;
     let anchor: XRAnchor | null = null;
     let anchorHeading: number | null = null;
     let heading = 0;
@@ -312,8 +314,12 @@ export async function startFloorAr({ modelUrl, overlay, resizable, onStatus, onE
         (ring.material as MeshBasicMaterial).opacity = floor === "ready" ? 1 : 0.45;
 
         report(product ? { phase: "finding", floor } : { phase: "loading" });
-        if (placeRequested && floor === "ready" && product && lastHit) void placeAt(lastHit);
-        placeRequested = false;
+        if (placeRequestedAt !== null && floor === "ready" && product && lastHit) {
+          placeRequestedAt = null;
+          void placeAt(lastHit);
+        } else if (placeRequestedAt !== null && performance.now() - placeRequestedAt > PLACE_REQUEST_MS) {
+          placeRequestedAt = null;
+        }
       } else {
         const pose = anchor && frame.trackedAnchors?.has(anchor) !== false ? frame.getPose(anchor.anchorSpace, space) : null;
         if (pose) {
@@ -338,9 +344,10 @@ export async function startFloorAr({ modelUrl, overlay, resizable, onStatus, onE
 
     const api: FloorArSession = {
       place: () => {
-        placeRequested = true;
+        placeRequestedAt = performance.now();
       },
       move: () => {
+        placeRequestedAt = null;
         dropAnchor();
         spot.visible = false;
         phase = "finding";
