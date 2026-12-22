@@ -5,7 +5,6 @@ import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 
 import type { ModelViewerElement } from "@/components/ar/ar-viewer";
-import { useFloorAr } from "@/components/ar/floor-ar";
 import { useDevice } from "@/hooks/use-device";
 import { describeArSupport } from "@/lib/ar/device";
 import type { SharedProduct } from "@/lib/catalog/snapshot";
@@ -50,35 +49,20 @@ export function PublicArButton({
 }) {
   const device = useDevice();
   const [panel, setPanel] = useState<"qr" | "help" | null>(null);
-  const [problem, setProblem] = useState<{ title: string; message: string } | null>(null);
-  const floorAr = useFloorAr({
-    modelUrl: product.model.url,
-    resizable: product.ar?.scale === "auto",
-    enabled: product.ar?.placement === "floor" && product.ar.modes.includes("webxr"),
-  });
   useEffect(listenForHost, []);
   if (!product.ar) return null;
 
-  const support = device ? describeArSupport({ device, arEnabled: true, hasArModel: true, canActivateAr: canActivate || floorAr.start ? true : canActivate }) : null;
-  const help = problem ?? (floorAr.modelFailed ? { title: "The product couldn't be loaded", message: "Check your internet connection, then try again." } : support);
+  const support = device ? describeArSupport({ device, arEnabled: true, hasArModel: true, canActivateAr: canActivate }) : null;
+  const help = support;
 
   async function start() {
     if (!support) return;
-    setProblem(null);
     if (device?.platform === "android" && support.state === "ready" && window.self !== window.top) {
-      const asked = product.ar?.placement === "floor" && askHostForAr({ modelUrl: product.model.url, resizable: product.ar.scale === "auto", pageUrl });
+      // On a brand's website: its page starts Google's AR viewer, else the product page opens.
+      const asked = askHostForAr({ modelUrl: product.model.url, pageUrl });
       if (asked) return onStart?.();
       window.open(`${pageUrl}?ar=1`, "_blank", "noopener");
       return;
-    }
-    if (floorAr.start && support.state === "ready") {
-      setPanel(null);
-      const result = await floorAr.start();
-      if (result === "started") return onStart?.();
-      if (result === "denied") {
-        setProblem({ title: "AR needs your camera", message: "Tap the icon next to the web address, allow the camera and AR, then try again." });
-        return setPanel("help");
-      }
     }
     if (support.state === "scan") return setPanel("qr");
     if (support.state === "ready" && canActivate && viewer?.activateAR) {
@@ -103,7 +87,7 @@ export function PublicArButton({
         {label}
       </button>
 
-      {(panel || floorAr.modelFailed) && support && help && (
+      {panel && support && help && (
         <div
           role="dialog"
           aria-label={panel === "qr" ? support.title : help.title}
@@ -113,7 +97,6 @@ export function PublicArButton({
             type="button"
             onClick={() => {
               setPanel(null);
-              floorAr.dismissFailure();
             }}
             aria-label="Close"
             className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-[#71717a] hover:bg-[#f4f4f5]"

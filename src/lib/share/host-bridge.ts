@@ -14,7 +14,6 @@ let listening = false;
 
 export interface HostArRequest {
   modelUrl: string;
-  resizable: boolean;
   pageUrl: string;
 }
 

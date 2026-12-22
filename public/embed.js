@@ -15,8 +15,9 @@
  *                        data-text-color="#ffffff"  data-shape="pill|rounded|square"
  *
  * The AR button opens AR straight away: AR Quick Look on iPhone and iPad, and
- * our own AR on Android (from /ar-runtime.js, loaded only on Android phones that
- * can run it), also for AR buttons inside our 3D viewers on the page. On a computer it shows a QR
+ * Google's AR viewer (model-viewer, from /ar-runtime.js, loaded only on Android
+ * phones that can run AR) on Android, also for AR buttons inside our 3D viewers
+ * on the page. On a computer it shows a QR
  * code to scan with a phone. Anything else opens the product's page, which
  * explains what to do. Elements added later (single-page sites) are picked up
  * automatically; window.Placioo.scan() does it on demand.
@@ -59,42 +60,38 @@
 
   /* ---------------------------------------------------------------- Android AR */
 
-  // Our AR for products that stand on the floor. Loaded ahead of the tap, because AR
-  // must start in the tap itself; until it's ready, taps open the product page instead.
-  var arReady = false;
+  // Google's AR viewer (model-viewer) right on this page. It needs each product loaded
+  // before the tap, because AR must start in the tap itself; until then, taps open the
+  // product page instead (where one more tap starts AR).
   var arLoading = false;
+  var arWaiting = []; // products to prepare once the AR code has loaded
 
-  function loadAr() {
-    if (arLoading || platform() !== "android" || IN_APP.test(navigator.userAgent) || !navigator.xr || !window.isSecureContext) return;
+  function prepareAr(ar) {
+    if (!ar || typeof ar.modelUrl !== "string" || platform() !== "android" || IN_APP.test(navigator.userAgent) || !navigator.xr || !window.isSecureContext) return;
+    var product = { modelUrl: ar.modelUrl, placement: ar.placement, scale: ar.scale };
+    if (window.PlaciooAR && window.PlaciooAR.version === 2) return window.PlaciooAR.prepare(product);
+    arWaiting.push(product);
+    if (arLoading) return;
     arLoading = true;
     navigator.xr
       .isSessionSupported("immersive-ar")
       .then(function (supported) {
         if (!supported) return;
-        if (window.PlaciooAR) return markAr();
+        window.addEventListener("placioo:ar-ready", function () {
+          for (var i = 0; i < arWaiting.length; i++) window.PlaciooAR.prepare(arWaiting[i]);
+          arWaiting = [];
+        }, { once: true });
         var tag = document.createElement("script");
         tag.src = ORIGIN + "/ar-runtime.js";
         tag.async = true;
-        tag.onload = markAr;
         document.head.appendChild(tag);
       })
       .catch(function () {});
   }
 
-  function markAr() {
-    if (!window.PlaciooAR) return;
-    window.PlaciooAR.supported().then(function (ok) {
-      arReady = ok;
-    });
-  }
-
-  /** Starts our AR; false when it can't start here (then the product page should open). */
-  function launchAr(modelUrl, resizable, onProblem) {
-    if (!arReady || !/^https:\/\//.test(modelUrl)) return false;
-    window.PlaciooAR.launch({ modelUrl: modelUrl, resizable: resizable }).then(function (result) {
-      if (result !== "started") onProblem(result);
-    });
-    return true;
+  /** Starts AR on this page; false when it can't start here (then the product page should open). */
+  function launchAr(modelUrl, onFail) {
+    return Boolean(window.PlaciooAR && window.PlaciooAR.version === 2 && window.PlaciooAR.launch(modelUrl, onFail));
   }
 
   function load(r) {
@@ -155,7 +152,11 @@
       "display:block;width:100%;border:0;background:transparent;height:" +
       (height ? (/^\d+$/.test(height) ? height + "px" : height) : el.clientHeight > 0 ? el.clientHeight + "px" : "480px");
     frames.push(frame);
-    loadAr();
+    if (el.getAttribute("data-ar") !== "false" && platform() === "android") {
+      load(r).then(function (data) {
+        if (data && data.mode !== "local") prepareAr(data.ar);
+      }, function () {});
+    }
     el.replaceChildren(frame);
   }
 
@@ -180,7 +181,6 @@
     frame.setAttribute("scrolling", "no");
     frame.style.cssText = "display:block;width:100%;border:0;background:transparent;overflow:hidden;height:600px";
     frames.push(frame);
-    loadAr();
     el.replaceChildren(frame);
   }
 
@@ -194,7 +194,7 @@
       } else if (event.data.type === "placioo:ar") {
         var request = event.data;
         var pageUrl = typeof request.pageUrl === "string" && request.pageUrl.indexOf(ORIGIN + "/") === 0 ? request.pageUrl : null;
-        var started = typeof request.modelUrl === "string" && launchAr(request.modelUrl, request.resizable === true, function () {
+        var started = typeof request.modelUrl === "string" && launchAr(request.modelUrl, function () {
           if (pageUrl) window.open(pageUrl + "?ar=1", "_blank", "noopener");
         });
         if (!started && pageUrl) window.open(pageUrl + "?ar=1", "_blank", "noopener");
@@ -257,7 +257,7 @@
         } else if (data.ar === null && data.mode !== "local") {
           host.hidden = true; // the owner turned AR off for this product
         } else {
-          if (data.ar && data.ar.placement === "floor") loadAr();
+          prepareAr(data.ar);
           if (!el.getAttribute("data-label") && data.label) text.textContent = data.label;
           if (data.mode !== "local") count(r, "view");
         }
@@ -287,11 +287,10 @@
     if (device === "desktop") return showQr(data, root, button);
     if (IN_APP.test(navigator.userAgent)) return openPage(data, r);
 
-    // Android: our AR right here, else the product page (where it starts in one tap).
+    // Android: Google's AR viewer right here, else the product page (where it starts in one tap).
     if (device === "android") {
-      var started = data.ar.placement === "floor" && launchAr(data.ar.modelUrl, data.ar.scale === "auto", function (result) {
-        if (result === "denied") return showNote(root, button, "AR needs your camera", "Allow the camera for this site in your browser, then try again.");
-        openPage(data, r);
+      var started = launchAr(data.ar.modelUrl, function () {
+        showNote(root, button, "AR couldn't start", "Allow the camera for this site in your browser and try again, or open the product page.");
       });
       if (started) return count(r, "ar");
       return openPage(data, r);
