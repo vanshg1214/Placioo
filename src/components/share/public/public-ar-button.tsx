@@ -68,7 +68,8 @@ export function PublicArButton({
       return;
     }
     if (support.state === "scan") return setPanel("qr");
-    if (support.state === "ready" && canActivate && viewer?.activateAR) {
+    // Ask the viewer itself too: a quick tap can come before its answer has reached this button.
+    if (support.state === "ready" && (canActivate || viewer?.canActivateAR) && viewer?.activateAR) {
       onStart?.();
       void viewer.activateAR();
       return;
