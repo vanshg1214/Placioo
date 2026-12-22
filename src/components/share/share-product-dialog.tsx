@@ -163,6 +163,13 @@ function LinkTab({ origin, site, product }: { origin: string; site: string; prod
             Opens the product in 3D with a button that starts AR. Use it in messages, emails, social posts and ads.
           </p>
         </div>
+        <div>
+          <Label className="mb-2 block">Address, for online stores</Label>
+          <CopyLink value={`${site}/${product.slug}`} />
+          <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted-foreground">
+            What the store fills in on this product once its product pages are set up (Online store setup, on the brand&apos;s Share tab).
+          </p>
+        </div>
         <Button variant="outline" nativeButton={false} render={<a href={url} target="_blank" rel="noreferrer" />}>
           <ExternalLink /> Open the product page
         </Button>
@@ -244,7 +251,7 @@ function ModelTab({ origin, site, product }: { origin: string; site: string; pro
 
       <CopyCode code={code} label="Paste into your website's HTML" />
       <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
-        On Shopify, WordPress, Wix or Squarespace, add a “Custom HTML” or “Embed code” block and paste it there.
+        For one page, paste it in a “Custom HTML” or “Embed code” block. For a whole online store, use Online store setup on the brand&apos;s Share tab instead.
       </p>
     </div>
   );
@@ -314,7 +321,7 @@ function ButtonTab({ origin, site, product, arLabel }: { origin: string; site: s
           <p className="mb-2 text-sm font-medium">Preview</p>
           <iframe srcDoc={previewDoc} title="AR button preview" className="block h-44 w-full rounded-xl border bg-white" />
           <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted-foreground">
-            iPhones open AR straight away. Android phones open the product page, where one tap starts AR. On a computer it shows a QR code.
+            Phones open AR straight away. On a computer it shows a QR code to scan with a phone.
           </p>
         </div>
       </div>
@@ -330,7 +337,7 @@ function ButtonTab({ origin, site, product, arLabel }: { origin: string; site: s
         <div className="space-y-2">
           <CopyCode code={arLinkSnippet(origin, site, product.slug, options)} label="Plain link version" />
           <p className="text-[0.8125rem] leading-relaxed text-muted-foreground">
-            This opens the product page first, where one more tap starts AR.
+            This opens the product page in a new tab first, where one more tap starts AR.
           </p>
         </div>
       )}

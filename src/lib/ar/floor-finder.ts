@@ -69,7 +69,9 @@ export class FloorFinder {
     this.window.push({ time, y: hit.y });
 
     // Keep just enough history to span the settling time.
-    while (this.window.length > 2 && time - this.window[1].time >= FLOOR_RULES.settleMs) this.window.shift();
+    // Keep the last settleMs of readings, but never fewer than minSamples: a slow phone (8 frames a second) would
+    // otherwise never hold enough of them to lock on.
+    while (this.window.length > FLOOR_RULES.minSamples && time - this.window[1].time >= FLOOR_RULES.settleMs) this.window.shift();
     const heights = this.window.map((sample) => sample.y);
     const steady =
       time - this.window[0].time >= FLOOR_RULES.settleMs &&

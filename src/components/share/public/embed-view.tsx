@@ -1,10 +1,11 @@
 "use client";
 
 import { ScanLine, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useDevice } from "@/hooks/use-device";
 import { toShareData } from "@/lib/share/share-data";
+import { askHostForAr, listenForHost } from "@/lib/share/host-bridge";
 import { startNativeAr } from "@/lib/share/start-ar";
 import { findSharedProduct, type ShareSnapshot } from "@/lib/catalog/snapshot";
 import { PublicLoading } from "./public-states";
@@ -54,9 +55,13 @@ function EmbedFrame({ snapshot, productSlug, options }: { snapshot: ShareSnapsho
   const { viewer, element } = useSharedViewer(product, { className: "size-full bg-transparent", autoRotate: options.rotate });
   const onArStart = useProductTracking(snapshot.site.brand.slug, product.slug, "embed", element);
   const data = typeof window === "undefined" ? null : toShareData(snapshot, product, window.location.origin);
+  useEffect(listenForHost, []);
 
   function startAr() {
     if (!device || !data) return;
+    if (device.platform === "android" && data.ar?.placement === "floor" && askHostForAr({ modelUrl: data.ar.modelUrl, resizable: data.ar.scale === "auto", pageUrl: data.pageUrl })) {
+      return onArStart();
+    }
     const result = startNativeAr(data, device.platform);
     if (result === "qr") setQr(true);
     if (result === "started") onArStart(); // the product page counts its own

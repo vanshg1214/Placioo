@@ -14,8 +14,9 @@
  *               options: data-label="View in your room"  data-color="#18181b"
  *                        data-text-color="#ffffff"  data-shape="pill|rounded|square"
  *
- * The AR button opens AR Quick Look directly on iPhone and iPad, and the product
- * page (where AR starts in Chrome) on Android. On a computer it shows a QR
+ * The AR button opens AR straight away: AR Quick Look on iPhone and iPad, and
+ * our own AR on Android (from /ar-runtime.js, loaded only on Android phones that
+ * can run it), also for AR buttons inside our 3D viewers on the page. On a computer it shows a QR
  * code to scan with a phone. Anything else opens the product's page, which
  * explains what to do. Elements added later (single-page sites) are picked up
  * automatically; window.Placioo.scan() does it on demand.
@@ -56,6 +57,46 @@
   // In-app browsers (Instagram, Facebook...) can't start AR: the product page tells visitors how to open it properly.
   var IN_APP = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|MicroMessenger|TikTok|musical_ly|BytedanceWebview|Snapchat|LinkedInApp|Pinterest|\bLine\//i;
 
+  /* ---------------------------------------------------------------- Android AR */
+
+  // Our AR for products that stand on the floor. Loaded ahead of the tap, because AR
+  // must start in the tap itself; until it's ready, taps open the product page instead.
+  var arReady = false;
+  var arLoading = false;
+
+  function loadAr() {
+    if (arLoading || platform() !== "android" || IN_APP.test(navigator.userAgent) || !navigator.xr || !window.isSecureContext) return;
+    arLoading = true;
+    navigator.xr
+      .isSessionSupported("immersive-ar")
+      .then(function (supported) {
+        if (!supported) return;
+        if (window.PlaciooAR) return markAr();
+        var tag = document.createElement("script");
+        tag.src = ORIGIN + "/ar-runtime.js";
+        tag.async = true;
+        tag.onload = markAr;
+        document.head.appendChild(tag);
+      })
+      .catch(function () {});
+  }
+
+  function markAr() {
+    if (!window.PlaciooAR) return;
+    window.PlaciooAR.supported().then(function (ok) {
+      arReady = ok;
+    });
+  }
+
+  /** Starts our AR; false when it can't start here (then the product page should open). */
+  function launchAr(modelUrl, resizable, onProblem) {
+    if (!arReady || !/^https:\/\//.test(modelUrl)) return false;
+    window.PlaciooAR.launch({ modelUrl: modelUrl, resizable: resizable }).then(function (result) {
+      if (result !== "started") onProblem(result);
+    });
+    return true;
+  }
+
   function load(r) {
     var key = path(r);
     if (!cache[key]) {
@@ -93,6 +134,8 @@
 
   /* ---------------------------------------------------------------- 3D viewer */
 
+  var frames = []; // our iframes on this page: for their size messages and AR requests
+
   function mountModel(el) {
     var r = ref(el.getAttribute("data-placioo-model"));
     if (!r) return warn(el, "data-placioo-model should look like \"address/product\"");
@@ -111,12 +154,13 @@
     frame.style.cssText =
       "display:block;width:100%;border:0;background:transparent;height:" +
       (height ? (/^\d+$/.test(height) ? height + "px" : height) : el.clientHeight > 0 ? el.clientHeight + "px" : "480px");
+    frames.push(frame);
+    loadAr();
     el.replaceChildren(frame);
   }
 
   /* ---------------------------------------------------------------- collection widget */
 
-  var frames = []; // collection iframes, to match their size messages
 
   function mountCollection(el) {
     var r = ref(el.getAttribute("data-placioo-collection"));
@@ -136,6 +180,7 @@
     frame.setAttribute("scrolling", "no");
     frame.style.cssText = "display:block;width:100%;border:0;background:transparent;overflow:hidden;height:600px";
     frames.push(frame);
+    loadAr();
     el.replaceChildren(frame);
   }
 
@@ -144,7 +189,16 @@
     for (var i = 0; i < frames.length; i++) {
       var frame = frames[i];
       if (frame.contentWindow !== event.source) continue;
-      if (event.data.type === "placioo:resize" && typeof event.data.height === "number") {
+      if (event.data.type === "placioo:hello") {
+        event.source.postMessage({ type: "placioo:host" }, ORIGIN);
+      } else if (event.data.type === "placioo:ar") {
+        var request = event.data;
+        var pageUrl = typeof request.pageUrl === "string" && request.pageUrl.indexOf(ORIGIN + "/") === 0 ? request.pageUrl : null;
+        var started = typeof request.modelUrl === "string" && launchAr(request.modelUrl, request.resizable === true, function () {
+          if (pageUrl) window.open(pageUrl + "?ar=1", "_blank", "noopener");
+        });
+        if (!started && pageUrl) window.open(pageUrl + "?ar=1", "_blank", "noopener");
+      } else if (event.data.type === "placioo:resize" && typeof event.data.height === "number") {
         frame.style.height = Math.max(120, Math.min(20000, Math.round(event.data.height))) + "px";
       } else if (event.data.type === "placioo:focus") {
         var top = frame.getBoundingClientRect().top;
@@ -203,6 +257,7 @@
         } else if (data.ar === null && data.mode !== "local") {
           host.hidden = true; // the owner turned AR off for this product
         } else {
+          if (data.ar && data.ar.placement === "floor") loadAr();
           if (!el.getAttribute("data-label") && data.label) text.textContent = data.label;
           if (data.mode !== "local") count(r, "view");
         }
@@ -232,8 +287,15 @@
     if (device === "desktop") return showQr(data, root, button);
     if (IN_APP.test(navigator.userAgent)) return openPage(data, r);
 
-    // Android starts AR from the product page, inside Chrome (Google's own AR app is unreliable).
-    if (device === "android") return openPage(data, r);
+    // Android: our AR right here, else the product page (where it starts in one tap).
+    if (device === "android") {
+      var started = data.ar.placement === "floor" && launchAr(data.ar.modelUrl, data.ar.scale === "auto", function (result) {
+        if (result === "denied") return showNote(root, button, "AR needs your camera", "Allow the camera for this site in your browser, then try again.");
+        openPage(data, r);
+      });
+      if (started) return count(r, "ar");
+      return openPage(data, r);
+    }
     var link = document.createElement("a");
     if (data.ar.iosUrl && link.relList && link.relList.supports && link.relList.supports("ar")) {
       // AR Quick Look opens from a rel="ar" link that wraps an image.
@@ -255,6 +317,22 @@
   function openPage(data, r) {
     var url = data && data.pageUrl ? data.pageUrl : ORIGIN + "/p/" + path(r);
     window.open(url + (url.indexOf("?") < 0 ? "?" : "&") + "ar=1", "_blank", "noopener");
+  }
+
+  function showNote(root, button, title, message) {
+    var existing = root.querySelector(".pop");
+    if (existing) existing.remove();
+    var pop = document.createElement("div");
+    pop.className = "pop";
+    pop.setAttribute("role", "alert");
+    pop.innerHTML = '<div><b></b><p></p></div><button class="x" type="button" aria-label="Close">×</button>';
+    pop.querySelector("b").textContent = title;
+    pop.querySelector("p").textContent = message;
+    pop.querySelector(".x").addEventListener("click", function () {
+      pop.remove();
+      button.focus();
+    });
+    root.appendChild(pop);
   }
 
   function showQr(data, root, button) {

@@ -10,6 +10,7 @@ import { useDevice } from "@/hooks/use-device";
 import { describeArSupport } from "@/lib/ar/device";
 import type { SharedProduct } from "@/lib/catalog/snapshot";
 import { cn } from "@/lib/utils";
+import { askHostForAr, listenForHost } from "@/lib/share/host-bridge";
 import { qrTargetUrl } from "@/lib/share/qr-target";
 
 /* eslint-disable @next/next/no-img-element -- a generated data: URL needs no optimisation */
@@ -55,6 +56,7 @@ export function PublicArButton({
     resizable: product.ar?.scale === "auto",
     enabled: product.ar?.placement === "floor" && product.ar.modes.includes("webxr"),
   });
+  useEffect(listenForHost, []);
   if (!product.ar) return null;
 
   const support = device ? describeArSupport({ device, arEnabled: true, hasArModel: true, canActivateAr: canActivate || floorAr.start ? true : canActivate }) : null;
@@ -64,6 +66,8 @@ export function PublicArButton({
     if (!support) return;
     setProblem(null);
     if (device?.platform === "android" && support.state === "ready" && window.self !== window.top) {
+      const asked = product.ar?.placement === "floor" && askHostForAr({ modelUrl: product.model.url, resizable: product.ar.scale === "auto", pageUrl });
+      if (asked) return onStart?.();
       window.open(`${pageUrl}?ar=1`, "_blank", "noopener");
       return;
     }
@@ -98,8 +102,6 @@ export function PublicArButton({
         <ScanLine className="size-[1.125rem]" aria-hidden />
         {label}
       </button>
-
-      {floorAr.screen}
 
       {(panel || floorAr.modelFailed) && support && help && (
         <div

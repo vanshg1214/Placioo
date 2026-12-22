@@ -24,6 +24,13 @@ describe("finding the floor before placing a product", () => {
     expect(play(finder, 30, { from: 10 })).toBe("ready");
   });
 
+  it("still locks on when a slow phone manages only 8 frames a second", () => {
+    const finder = new FloorFinder();
+    let state: FloorState = "searching";
+    for (let n = 0; n < 24; n += 1) state = finder.update({ time: n * 125, hit: { y: n % 2 ? 0.002 : -0.002, up: 1 }, phone: [n * 0.03, 1.4, 0] });
+    expect(state).toBe("ready");
+  });
+
   it("isn't ready while the phone hasn't moved, because depth can't be trusted yet", () => {
     expect(play(new FloorFinder(), 200, { sweep: 0 })).toBe("settling");
   });

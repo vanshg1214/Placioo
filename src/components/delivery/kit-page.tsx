@@ -9,6 +9,7 @@ import { PublicLoading, PublicNotFound } from "@/components/share/public/public-
 import { formatPrice } from "@/components/share/public/public-theme";
 import { usePublicData } from "@/components/share/public/use-public-snapshot";
 import { CopyCode, CopyLink } from "@/components/share/copy-field";
+import { StoreSetup } from "@/components/share/store-setup";
 import { Button } from "@/components/ui/button";
 import { useArPackDownload } from "@/hooks/use-ar-pack";
 import { usePageOrigin } from "@/hooks/use-origin";
@@ -126,7 +127,7 @@ function KitView({ kit, token }: { kit: BrandKit; token: string }) {
           <CollectionSection key={collection.site.slug} collection={collection} origin={origin} />
         ))}
 
-        <Guides />
+        <StoreSection brand={site.brand.slug} arLabel={collections[0]?.site.arLabel ?? "View in your room"} origin={origin} />
       </main>
 
       <footer className="pb-8 text-center text-xs text-[#a1a1aa]">3D and AR by {APP_NAME}</footer>
@@ -223,6 +224,11 @@ function ProductRow({ product, collection, origin }: { product: SharedProduct; c
             <p className="text-sm font-medium">Link</p>
             <CopyLink value={pageUrl} />
           </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Address, for your online store</p>
+            <CopyLink value={`${brand}/${product.slug}`} />
+          </div>
+          <p className="text-sm text-[#52525b]">Or paste the code on this product&rsquo;s page only:</p>
           <CopyCode label="3D viewer: paste where the product should appear" code={modelIframeSnippet(origin, brand, product.slug, product.name, DEFAULT_MODEL_EMBED)} />
           <CopyCode label="AR button: opens the product in the visitor's room" code={arButtonSnippet(origin, brand, product.slug, button)} />
           <CopyCode label="AR button for sites that don't allow scripts" code={arLinkSnippet(origin, brand, product.slug, button)} />
@@ -242,82 +248,17 @@ function ProductRow({ product, collection, origin }: { product: SharedProduct; c
   );
 }
 
-const GUIDES: ReadonlyArray<{ id: string; label: string; steps: string[] }> = [
-  {
-    id: "shopify",
-    label: "Shopify",
-    steps: [
-      "In Shopify, open Online Store, then Themes, then Customize.",
-      "Open the product page, choose Add block, then Custom Liquid.",
-      "Paste the 3D viewer or AR button code of the product, then Save.",
-      "For a different product on each page, paste the code into that product's description instead, using the Show HTML button.",
-    ],
-  },
-  {
-    id: "wordpress",
-    label: "WordPress",
-    steps: [
-      "Edit the page or product where the 3D view should appear.",
-      "Add a Custom HTML block (WooCommerce: switch the description to the Text tab).",
-      "Paste the 3D viewer or AR button code of the product, then Update.",
-    ],
-  },
-  {
-    id: "builders",
-    label: "Wix and Squarespace",
-    steps: [
-      "Wix: choose Add, then Embed code, then Embed HTML. Squarespace: add a Code block.",
-      "Paste the 3D viewer code. If the AR button doesn't show, use the version for sites that don't allow scripts.",
-      "Publish the page.",
-    ],
-  },
-  {
-    id: "any",
-    label: "Any website",
-    steps: [
-      "Paste the 3D viewer code where the product should appear. It works like a video embed.",
-      "Or paste the AR button code next to the product. If you use several AR buttons on one page, the <script> line is only needed once.",
-      "Print QR codes at least 2 cm wide, on a light background, so phones read them easily.",
-    ],
-  },
-];
-
-function Guides() {
-  const [tab, setTab] = useState(GUIDES[0].id);
-  const guide = GUIDES.find((g) => g.id === tab) ?? GUIDES[0];
+function StoreSection({ brand, arLabel, origin }: { brand: string; arLabel: string; origin: string }) {
   return (
-    <section aria-labelledby="kit-guides">
-      <h2 id="kit-guides" className="text-xl font-semibold tracking-[-0.015em]">
-        Adding 3D and AR to your website
+    <section aria-labelledby="kit-store">
+      <h2 id="kit-store" className="text-xl font-semibold tracking-[-0.015em]">
+        Add to your online store
       </h2>
-      <p className="mt-1.5 text-[0.9375rem] text-[#52525b]">Open &ldquo;Code and files&rdquo; on a product above to copy its code.</p>
-      <div className="mt-4 rounded-xl border border-[#e4e4e7] bg-white">
-        <div role="tablist" aria-label="Website platform" className="flex gap-1 overflow-x-auto border-b border-[#e4e4e7] p-1.5">
-          {GUIDES.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === g.id}
-              onClick={() => setTab(g.id)}
-              className={cn(
-                "h-8 shrink-0 rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-[#18181b]/20",
-                tab === g.id ? "bg-[#f4f4f5] text-[#18181b]" : "text-[#71717a] hover:text-[#18181b]",
-              )}
-            >
-              {g.label}
-            </button>
-          ))}
-        </div>
-        <ol role="tabpanel" className="space-y-3 p-5">
-          {guide.steps.map((step, index) => (
-            <li key={step} className="flex gap-3 text-[0.9375rem] leading-relaxed">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#f4f4f5] text-xs font-semibold">{index + 1}</span>
-              <span>{step}</span>
-            </li>
-          ))}
-        </ol>
-      </div>
+      <p className="mt-1.5 max-w-2xl text-[0.9375rem] leading-relaxed text-[#52525b]">
+        Set it up once for the whole store: choose what product pages show, then fill in each product&rsquo;s address (under &ldquo;Code
+        and files&rdquo; above). Products you add later only need their address.
+      </p>
+      <div className="mt-4 rounded-xl border border-[#e4e4e7] bg-white p-4 sm:p-5">{origin && <StoreSetup origin={origin} brand={brand} arLabel={arLabel} />}</div>
     </section>
   );
 }

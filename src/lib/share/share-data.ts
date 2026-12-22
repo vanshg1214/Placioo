@@ -18,7 +18,9 @@ export interface ShareData {
   ar: {
     scale: "fixed" | "auto";
     placement: "floor" | "wall";
-    /** Android: the product page, where AR starts inside Chrome (Google's own AR app is unreliable). */
+    /** The product's AR-ready model, which our AR on the brand's page loads. */
+    modelUrl: string;
+    /** Android, when AR can't start on the page itself: the product page, where it starts in one tap. */
     androidUrl: string;
     /** iPhone/iPad: opens AR Quick Look straight away (null: use the product page). */
     iosUrl: string | null;
@@ -39,6 +41,7 @@ export function toShareData(snapshot: ShareSnapshot, product: SharedProduct, ori
       ? {
           scale: product.ar.scale,
           placement: product.ar.placement,
+          modelUrl: product.model.url,
           androidUrl: arFallbackUrl(pageUrl),
           iosUrl: product.usdzUrl ? quickLookUrl(product.usdzUrl, product.ar.scale) : null,
         }

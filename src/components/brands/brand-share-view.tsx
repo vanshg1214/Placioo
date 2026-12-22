@@ -6,6 +6,7 @@ import Link from "next/link";
 import { QueryError } from "@/components/layout/query-error";
 import { CopyLink } from "@/components/share/copy-field";
 import { ClientDelivery } from "./client-delivery";
+import { StoreSetup } from "@/components/share/store-setup";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBrand } from "@/hooks/use-brands";
@@ -80,6 +81,17 @@ export function BrandShareView({ brandId }: { brandId: string }) {
       </section>
 
       <ClientDelivery brand={brand.data} hasLive={live.length > 0} />
+
+      <section aria-labelledby="brand-share-store" className="rounded-xl border bg-card p-5 sm:p-6">
+        <h2 id="brand-share-store" className="font-semibold">
+          Online store setup
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          For a store with many products: the code goes into the store&apos;s product page layout once, and each product only needs its
+          address, {brand.data.slug}/product-address. The delivery page shows the same steps to the client.
+        </p>
+        <div className="mt-5">{origin && <StoreSetup origin={origin} brand={brand.data.slug} arLabel="View in your room" />}</div>
+      </section>
 
       <section aria-labelledby="brand-share-collections" className="space-y-3">
         <div>
