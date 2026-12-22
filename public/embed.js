@@ -14,10 +14,9 @@
  *               options: data-label="View in your room"  data-color="#18181b"
  *                        data-text-color="#ffffff"  data-shape="pill|rounded|square"
  *
- * The AR button opens AR straight away: AR Quick Look on iPhone and iPad, and
- * Google's AR viewer (model-viewer, from /ar-runtime.js, loaded only on Android
- * phones that can run AR) on Android, also for AR buttons inside our 3D viewers
- * on the page. On a computer it shows a QR
+ * The AR button opens the phone's own AR app straight away: AR Quick Look on
+ * iPhone and iPad, Google Scene Viewer on Android (also for AR buttons inside
+ * our 3D viewers on the page). On a computer it shows a QR
  * code to scan with a phone. Anything else opens the product's page, which
  * explains what to do. Elements added later (single-page sites) are picked up
  * automatically; window.Placioo.scan() does it on demand.
@@ -60,38 +59,13 @@
 
   /* ---------------------------------------------------------------- Android AR */
 
-  // Google's AR viewer (model-viewer) right on this page. It needs each product loaded
-  // before the tap, because AR must start in the tap itself; until then, taps open the
-  // product page instead (where one more tap starts AR).
-  var arLoading = false;
-  var arWaiting = []; // products to prepare once the AR code has loaded
+  var SCENE_VIEWER = "intent://arvr.google.com/scene-viewer/";
 
-  function prepareAr(ar) {
-    if (!ar || typeof ar.modelUrl !== "string" || platform() !== "android" || IN_APP.test(navigator.userAgent) || !navigator.xr || !window.isSecureContext) return;
-    var product = { modelUrl: ar.modelUrl, placement: ar.placement, scale: ar.scale };
-    if (window.PlaciooAR && window.PlaciooAR.version === 2) return window.PlaciooAR.prepare(product);
-    arWaiting.push(product);
-    if (arLoading) return;
-    arLoading = true;
-    navigator.xr
-      .isSessionSupported("immersive-ar")
-      .then(function (supported) {
-        if (!supported) return;
-        window.addEventListener("placioo:ar-ready", function () {
-          for (var i = 0; i < arWaiting.length; i++) window.PlaciooAR.prepare(arWaiting[i]);
-          arWaiting = [];
-        }, { once: true });
-        var tag = document.createElement("script");
-        tag.src = ORIGIN + "/ar-runtime.js";
-        tag.async = true;
-        document.head.appendChild(tag);
-      })
-      .catch(function () {});
-  }
-
-  /** Starts AR on this page; false when it can't start here (then the product page should open). */
-  function launchAr(modelUrl, onFail) {
-    return Boolean(window.PlaciooAR && window.PlaciooAR.version === 2 && window.PlaciooAR.launch(modelUrl, onFail));
+  /** Opens Google Scene Viewer from a link /api/share made; false if it isn't one. */
+  function openSceneViewer(url) {
+    if (typeof url !== "string" || url.indexOf(SCENE_VIEWER) !== 0) return false;
+    window.location.href = url;
+    return true;
   }
 
   function load(r) {
@@ -152,11 +126,6 @@
       "display:block;width:100%;border:0;background:transparent;height:" +
       (height ? (/^\d+$/.test(height) ? height + "px" : height) : el.clientHeight > 0 ? el.clientHeight + "px" : "480px");
     frames.push(frame);
-    if (el.getAttribute("data-ar") !== "false" && platform() === "android") {
-      load(r).then(function (data) {
-        if (data && data.mode !== "local") prepareAr(data.ar);
-      }, function () {});
-    }
     el.replaceChildren(frame);
   }
 
@@ -194,10 +163,7 @@
       } else if (event.data.type === "placioo:ar") {
         var request = event.data;
         var pageUrl = typeof request.pageUrl === "string" && request.pageUrl.indexOf(ORIGIN + "/") === 0 ? request.pageUrl : null;
-        var started = typeof request.modelUrl === "string" && launchAr(request.modelUrl, function () {
-          if (pageUrl) window.open(pageUrl + "?ar=1", "_blank", "noopener");
-        });
-        if (!started && pageUrl) window.open(pageUrl + "?ar=1", "_blank", "noopener");
+        if (!openSceneViewer(request.androidUrl) && pageUrl) window.open(pageUrl + "?ar=1", "_blank", "noopener");
       } else if (event.data.type === "placioo:resize" && typeof event.data.height === "number") {
         frame.style.height = Math.max(120, Math.min(20000, Math.round(event.data.height))) + "px";
       } else if (event.data.type === "placioo:focus") {
@@ -257,7 +223,6 @@
         } else if (data.ar === null && data.mode !== "local") {
           host.hidden = true; // the owner turned AR off for this product
         } else {
-          prepareAr(data.ar);
           if (!el.getAttribute("data-label") && data.label) text.textContent = data.label;
           if (data.mode !== "local") count(r, "view");
         }
@@ -287,12 +252,9 @@
     if (device === "desktop") return showQr(data, root, button);
     if (IN_APP.test(navigator.userAgent)) return openPage(data, r);
 
-    // Android: Google's AR viewer right here, else the product page (where it starts in one tap).
+    // Android: Google Scene Viewer straight away, else the product page.
     if (device === "android") {
-      var started = launchAr(data.ar.modelUrl, function () {
-        showNote(root, button, "AR couldn't start", "Allow the camera for this site in your browser and try again, or open the product page.");
-      });
-      if (started) return count(r, "ar");
+      if (openSceneViewer(data.ar.androidUrl)) return count(r, "ar");
       return openPage(data, r);
     }
     var link = document.createElement("a");
@@ -316,22 +278,6 @@
   function openPage(data, r) {
     var url = data && data.pageUrl ? data.pageUrl : ORIGIN + "/p/" + path(r);
     window.open(url + (url.indexOf("?") < 0 ? "?" : "&") + "ar=1", "_blank", "noopener");
-  }
-
-  function showNote(root, button, title, message) {
-    var existing = root.querySelector(".pop");
-    if (existing) existing.remove();
-    var pop = document.createElement("div");
-    pop.className = "pop";
-    pop.setAttribute("role", "alert");
-    pop.innerHTML = '<div><b></b><p></p></div><button class="x" type="button" aria-label="Close">×</button>';
-    pop.querySelector("b").textContent = title;
-    pop.querySelector("p").textContent = message;
-    pop.querySelector(".x").addEventListener("click", function () {
-      pop.remove();
-      button.focus();
-    });
-    root.appendChild(pop);
   }
 
   function showQr(data, root, button) {

@@ -89,7 +89,7 @@ function shared(id: string, name: string, overrides: Partial<SharedProduct> = {}
     posterUrl: null,
     model: { url: "https://cdn.example/m.glb", sizeBytes: 1 },
     usdzUrl: null,
-    ar: { modes: "webxr scene-viewer quick-look", scale: "fixed", placement: "floor" },
+    ar: { modes: "scene-viewer quick-look", scale: "fixed", placement: "floor" },
     viewer: {} as SharedProduct["viewer"],
     ...overrides,
   };

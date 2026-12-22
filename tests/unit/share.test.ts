@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ShareSnapshot, SharedProduct } from "@/lib/catalog/snapshot";
-import { arFallbackUrl, quickLookUrl } from "@/lib/share/ar-links";
+import { arFallbackUrl, quickLookUrl, sceneViewerIntent } from "@/lib/share/ar-links";
 import { toShareData } from "@/lib/share/share-data";
 import { arButtonSnippet, arLinkSnippet, embedModelUrl, modelIframeSnippet } from "@/lib/share/snippets";
 
@@ -18,7 +18,7 @@ function shared(overrides: Partial<SharedProduct> = {}): SharedProduct {
     posterUrl: "https://cdn.example/poster.webp",
     model: { url: "https://cdn.example/v1/p1/model.glb", sizeBytes: 1000 },
     usdzUrl: "https://cdn.example/v1/p1/model.usdz",
-    ar: { modes: "webxr scene-viewer quick-look", scale: "fixed", placement: "floor" },
+    ar: { modes: "scene-viewer quick-look", scale: "fixed", placement: "floor" },
     viewer: {} as SharedProduct["viewer"],
     ...overrides,
   };
@@ -41,6 +41,10 @@ describe("AR links that open the phone's AR app directly", () => {
 
   it("marks the fallback page so it knows the visitor came to start AR", () => {
     expect(arFallbackUrl("https://placioo.app/p/a/b")).toBe("https://placioo.app/p/a/b?ar=1");
+    // Wall products may stand on walls in Scene Viewer; resizable products may be pinched.
+    const wall = sceneViewerIntent({ glbUrl: "https://cdn.example/m.glb", title: "Mirror", fallbackUrl: "https://placioo.app/p/a/m", scale: "auto", placement: "wall" });
+    expect(wall).toContain("enable_vertical_placement=true");
+    expect(wall).not.toContain("resizable=false");
   });
 });
 
@@ -54,7 +58,14 @@ describe("the data an AR button on another website reads", () => {
       qrUrl: "https://placioo.app/api/share/oak-co/oak-chair/qr",
       label: "See it in your room",
     });
-    expect(data.ar?.androidUrl).toBe("https://placioo.app/p/oak-co/oak-chair?ar=1");
+    // Android opens Google Scene Viewer directly: real size, the product page if Scene Viewer is missing.
+    const android = data.ar?.androidUrl ?? "";
+    expect(android.startsWith("intent://arvr.google.com/scene-viewer/1.2?mode=ar_preferred")).toBe(true);
+    expect(android).toContain("resizable=false");
+    expect(android).not.toContain("enable_vertical_placement");
+    expect(android).toContain(`file=${encodeURIComponent("https://cdn.example/v1/p1/model.glb")}`);
+    expect(android).toContain("package=com.google.android.googlequicksearchbox");
+    expect(android).toContain(`S.browser_fallback_url=${encodeURIComponent("https://placioo.app/p/oak-co/oak-chair")};end;`);
     expect(data.ar?.iosUrl).toBe("https://cdn.example/v1/p1/model.usdz#allowsContentScaling=0");
   });
 

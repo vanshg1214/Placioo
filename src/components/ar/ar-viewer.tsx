@@ -4,7 +4,6 @@ import { Loader2, ScanLine, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { arModes, type ArConfig } from "@/lib/ar/schema";
-import { addFloorScan } from "@/lib/ar/floor-scan";
 import { avoidInvisibleArModels } from "@/lib/ar/webxr-fix";
 import type { ViewerLook } from "@/lib/catalog/viewer-look";
 import { cn } from "@/lib/utils";
@@ -37,7 +36,7 @@ export type ModelViewerElement = HTMLElement & { canActivateAR?: boolean; activa
  * can actually launch AR; everything else (desktop, unsupported phones) just
  * gets the interactive 3D view. Nothing here pretends AR works.
  *
- *  - Android: inside Chrome (WebXR); Google Scene Viewer where Chrome can't.
+ *  - Android: Google Scene Viewer (the phone's own AR app).
  *  - iPhone/iPad Safari: AR Quick Look (a USDZ is generated on the fly from the model).
  */
 export function ArViewer({
@@ -77,7 +76,6 @@ export function ArViewer({
     setFailed(false);
   }
 
-  const placement = config.placement;
   useEffect(() => {
     const node = element.current;
     if (!ready || !node) return;
@@ -95,15 +93,13 @@ export function ArViewer({
     node.addEventListener("load", onLoad);
     node.addEventListener("error", onError);
     node.addEventListener("ar-status", report);
-    const removeScan = addFloorScan(node, placement);
     return () => {
-      removeScan();
       timers.forEach(clearTimeout);
       node.removeEventListener("load", onLoad);
       node.removeEventListener("error", onError);
       node.removeEventListener("ar-status", report);
     };
-  }, [ready, src, onCanActivate, placement]);
+  }, [ready, src, onCanActivate]);
 
   return (
     <div className={cn("relative overflow-hidden bg-muted", className)}>
