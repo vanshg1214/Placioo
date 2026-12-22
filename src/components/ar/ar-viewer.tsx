@@ -93,7 +93,16 @@ export function ArViewer({
     node.addEventListener("load", onLoad);
     node.addEventListener("error", onError);
     node.addEventListener("ar-status", report);
+    // The phones' AR apps download the model themselves, so AR can be ready long before the
+    // 3D view has loaded on a slow connection: say so as soon as model-viewer knows.
+    const early = setInterval(() => {
+      if (!node.canActivateAR) return;
+      clearInterval(early);
+      onCanActivate?.(true);
+    }, 250);
+    timers.push(setTimeout(() => clearInterval(early), 15_000));
     return () => {
+      clearInterval(early);
       timers.forEach(clearTimeout);
       node.removeEventListener("load", onLoad);
       node.removeEventListener("error", onError);
