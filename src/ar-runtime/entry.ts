@@ -10,6 +10,8 @@
 import "./xr-fix-first";
 import "@google/model-viewer";
 
+import { addFloorScan } from "@/lib/ar/floor-scan";
+
 interface Viewer extends HTMLElement {
   canActivateAR: boolean;
   activateAR(): Promise<void>;
@@ -50,6 +52,7 @@ function prepare({ modelUrl, placement, scale }: PrepareOptions): void {
     viewer.style.cssText = status === "session-started" ? SHOWN : HIDDEN;
     if (status === "failed") onFail.get(viewer)?.();
   });
+  addFloorScan(viewer, placement === "wall" ? "wall" : "floor");
   document.body.appendChild(viewer);
   viewers.set(modelUrl, viewer);
 }
