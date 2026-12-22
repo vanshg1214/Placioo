@@ -4,6 +4,7 @@ import { Loader2, ScanLine, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { arModes, type ArConfig } from "@/lib/ar/schema";
+import { addFloorScan } from "@/lib/ar/floor-scan";
 import { avoidInvisibleArModels } from "@/lib/ar/webxr-fix";
 import type { ViewerLook } from "@/lib/catalog/viewer-look";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,7 @@ export type ModelViewerElement = HTMLElement & { canActivateAR?: boolean; activa
  * can actually launch AR; everything else (desktop, unsupported phones) just
  * gets the interactive 3D view. Nothing here pretends AR works.
  *
- *  - Android: Google Scene Viewer (the phone's own AR app).
+ *  - Android: inside Chrome (WebXR); Google Scene Viewer where Chrome can't.
  *  - iPhone/iPad Safari: AR Quick Look (a USDZ is generated on the fly from the model).
  */
 export function ArViewer({
@@ -76,6 +77,7 @@ export function ArViewer({
     setFailed(false);
   }
 
+  const placement = config.placement;
   useEffect(() => {
     const node = element.current;
     if (!ready || !node) return;
@@ -93,22 +95,24 @@ export function ArViewer({
     node.addEventListener("load", onLoad);
     node.addEventListener("error", onError);
     node.addEventListener("ar-status", report);
-    // The phones' AR apps download the model themselves, so AR can be ready long before the
-    // 3D view has loaded on a slow connection: say so as soon as model-viewer knows.
+    // AR can start before the 3D view has loaded (model-viewer loads it on the way in),
+    // so on a slow connection say so as soon as model-viewer knows.
     const early = setInterval(() => {
       if (!node.canActivateAR) return;
       clearInterval(early);
       onCanActivate?.(true);
     }, 250);
     timers.push(setTimeout(() => clearInterval(early), 15_000));
+    const removeScan = addFloorScan(node, placement);
     return () => {
+      removeScan();
       clearInterval(early);
       timers.forEach(clearTimeout);
       node.removeEventListener("load", onLoad);
       node.removeEventListener("error", onError);
       node.removeEventListener("ar-status", report);
     };
-  }, [ready, src, onCanActivate]);
+  }, [ready, src, onCanActivate, placement]);
 
   return (
     <div className={cn("relative overflow-hidden bg-muted", className)}>
