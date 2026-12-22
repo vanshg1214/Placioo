@@ -233,12 +233,15 @@
     );
 
     button.addEventListener("click", function () {
-      // AR must start inside the tap itself; if the data isn't here yet, wait once and fall back to the page.
+      // A tap lets the page open an AR app for a few seconds, so an early tap waits for the
+      // product's data and then opens AR; if it's slower than that, the product page opens.
       if (data === undefined) {
+        var tapped = Date.now();
         button.setAttribute("aria-busy", "true");
         state.then(function () {
           button.removeAttribute("aria-busy");
-          openPage(data, r);
+          if (data && Date.now() - tapped < 3000) start(data, r, root, button);
+          else openPage(data, r);
         });
         return;
       }
