@@ -59,7 +59,7 @@ function EmbedFrame({ snapshot, productSlug, options }: { snapshot: ShareSnapsho
 
   function startAr() {
     if (!device || !data) return;
-    if (device.platform === "android" && data.ar && askHostForAr({ modelUrl: data.ar.modelUrl, pageUrl: data.pageUrl })) {
+    if (device.platform === "android" && data.ar && askHostForAr({ androidUrl: data.ar.androidUrl, pageUrl: data.pageUrl })) {
       return onArStart();
     }
     const result = startNativeAr(data, device.platform);

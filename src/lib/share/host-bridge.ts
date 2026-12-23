@@ -1,8 +1,8 @@
 /**
- * Lets our viewer inside a brand's website (an iframe) start AR through the
- * brand's page. A frame isn't allowed to use the camera for AR, but the page
- * around it is, when it runs our embed.js: the tap in the frame counts as a tap
- * on the page, so embed.js can start AR in the same moment.
+ * Lets our viewer inside a brand's website (an iframe) open Google Scene Viewer
+ * through the brand's page. A frame can't dependably open the phone's AR app,
+ * but the page around it can, when it runs our embed.js: the tap in the frame
+ * counts as a tap on the page, so embed.js can open it in the same moment.
  *
  * embed.js answers "placioo:hello" with "placioo:host" to frames it created.
  * Plain iframes pasted without embed.js never get an answer, and keep opening
@@ -13,7 +13,8 @@ let host: Window | null = null;
 let listening = false;
 
 export interface HostArRequest {
-  modelUrl: string;
+  /** The Scene Viewer link (ShareData.ar.androidUrl). */
+  androidUrl: string;
   pageUrl: string;
 }
 
