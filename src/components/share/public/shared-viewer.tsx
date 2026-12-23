@@ -13,7 +13,8 @@ export function arConfigOf(product: SharedProduct) {
     ...DEFAULT_AR_CONFIG,
     scale: product.ar?.scale ?? DEFAULT_AR_CONFIG.scale,
     placement: product.ar?.placement ?? DEFAULT_AR_CONFIG.placement,
-    sceneViewer: modes.includes("scene-viewer"),
+    // "sceneViewer" means Android, whichever Android mode a link was published with.
+    sceneViewer: modes.includes("webxr") || modes.includes("scene-viewer"),
     quickLook: modes.includes("quick-look"),
   };
 }
