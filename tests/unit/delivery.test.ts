@@ -73,7 +73,7 @@ function product(slug: string, overrides: Partial<SharedProduct> = {}): SharedPr
     posterUrl: `https://cdn.example/public/${slug}/poster.webp`,
     model: { url: `https://cdn.example/public/${slug}/model.glb`, sizeBytes: 10 },
     usdzUrl: `https://cdn.example/public/${slug}/model.usdz`,
-    ar: { modes: "scene-viewer quick-look", scale: "fixed", placement: "floor" },
+    ar: { modes: "webxr quick-look", scale: "fixed", placement: "floor" },
     viewer: {} as SharedProduct["viewer"],
     ...overrides,
   };

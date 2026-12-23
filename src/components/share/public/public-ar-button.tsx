@@ -9,7 +9,6 @@ import { useDevice } from "@/hooks/use-device";
 import { describeArSupport } from "@/lib/ar/device";
 import type { SharedProduct } from "@/lib/catalog/snapshot";
 import { cn } from "@/lib/utils";
-import { sceneViewerIntent } from "@/lib/share/ar-links";
 import { askHostForAr, listenForHost } from "@/lib/share/host-bridge";
 import { qrTargetUrl } from "@/lib/share/qr-target";
 
@@ -58,17 +57,10 @@ export function PublicArButton({
 
   async function start() {
     if (!support) return;
-    const ar = product.ar;
-    if (device?.platform === "android" && support.state === "ready" && ar) {
-      // Google Scene Viewer through ARCore (see sceneViewerIntent), not model-viewer's own launch.
-      const androidUrl = sceneViewerIntent({ glbUrl: product.model.url, title: product.name, fallbackUrl: pageUrl, scale: ar.scale, placement: ar.placement });
-      if (window.self === window.top) {
-        onStart?.();
-        window.location.href = androidUrl;
-        return;
-      }
-      // On a brand's website: its page opens it, else the product page opens.
-      if (askHostForAr({ androidUrl, pageUrl })) return onStart?.();
+    if (device?.platform === "android" && support.state === "ready" && window.self !== window.top) {
+      // On a brand's website: its page starts Google's AR viewer, else the product page opens.
+      const asked = askHostForAr({ modelUrl: product.model.url, pageUrl });
+      if (asked) return onStart?.();
       window.open(`${pageUrl}?ar=1`, "_blank", "noopener");
       return;
     }

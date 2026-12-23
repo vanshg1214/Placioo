@@ -3,9 +3,7 @@
 import { Loader2, ScanLine, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { useDevice } from "@/hooks/use-device";
 import { arModes, type ArConfig } from "@/lib/ar/schema";
-import { sceneViewerIntent } from "@/lib/share/ar-links";
 import { avoidInvisibleArModels } from "@/lib/ar/webxr-fix";
 import type { ViewerLook } from "@/lib/catalog/viewer-look";
 import { cn } from "@/lib/utils";
@@ -38,7 +36,7 @@ export type ModelViewerElement = HTMLElement & { canActivateAR?: boolean; activa
  * can actually launch AR; everything else (desktop, unsupported phones) just
  * gets the interactive 3D view. Nothing here pretends AR works.
  *
- *  - Android: Google Scene Viewer through ARCore (see sceneViewerIntent).
+ *  - Android: inside Chrome (WebXR); Google Scene Viewer where Chrome can't.
  *  - iPhone/iPad Safari: AR Quick Look (a USDZ is generated on the fly from the model).
  */
 export function ArViewer({
@@ -56,7 +54,6 @@ export function ArViewer({
 }: ArViewerProps) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const device = useDevice();
   const [loaded, setLoaded] = useState(false);
   const element = useRef<ModelViewerElement | null>(null);
 
@@ -96,8 +93,8 @@ export function ArViewer({
     node.addEventListener("load", onLoad);
     node.addEventListener("error", onError);
     node.addEventListener("ar-status", report);
-    // The phones' AR apps download the model themselves, so AR can be ready long before the
-    // 3D view has loaded on a slow connection: say so as soon as model-viewer knows.
+    // AR can start before the 3D view has loaded (model-viewer loads it on the way in),
+    // so on a slow connection say so as soon as model-viewer knows.
     const early = setInterval(() => {
       if (!node.canActivateAR) return;
       clearInterval(early);
@@ -160,12 +157,6 @@ export function ArViewer({
             <button
               slot="ar-button"
               type="button"
-              onClick={(event) => {
-                if (device?.platform !== "android") return;
-                // Scene Viewer through ARCore: model-viewer's own launch goes through the Google app, which crashes.
-                event.stopPropagation();
-                window.location.href = sceneViewerIntent({ glbUrl: src, title: alt, fallbackUrl: window.location.href, scale: config.scale, placement: config.placement });
-              }}
               className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ar px-5 py-3 text-sm font-semibold text-ar-foreground shadow-lg shadow-ar/30 outline-none focus-visible:ring-4 focus-visible:ring-ar/30"
             >
               <ScanLine className="size-4" aria-hidden />
