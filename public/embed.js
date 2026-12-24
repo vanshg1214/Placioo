@@ -15,9 +15,9 @@
  *                        data-text-color="#ffffff"  data-shape="pill|rounded|square"
  *
  * The AR button opens AR straight away: AR Quick Look on iPhone and iPad, and
- * Google's AR viewer (model-viewer, from /ar-runtime.js, loaded only on Android
- * phones that can run AR) on Android, also for AR buttons inside our 3D viewers
- * on the page. On a computer it shows a QR
+ * Google Scene Viewer (through ARCore) on Android, also for AR buttons inside
+ * our 3D viewers on the page. On Android phones where Scene Viewer crashes, AR
+ * opens inside Chrome instead (model-viewer, from /ar-runtime.js). On a computer it shows a QR
  * code to scan with a phone. Anything else opens the product's page, which
  * explains what to do. Elements added later (single-page sites) are picked up
  * automatically; window.Placioo.scan() does it on demand.
@@ -94,6 +94,56 @@
     return Boolean(window.PlaciooAR && window.PlaciooAR.version === 2 && window.PlaciooAR.launch(modelUrl, onFail));
   }
 
+  // Google Scene Viewer first, AR inside Chrome as the backup on phones where it
+  // crashes (the phone comes straight back). Mirrors src/lib/ar/scene-viewer-backup.ts.
+  var SV_KEY = "placioo:scene-viewer-failed";
+  var SV_LINK = "intent://arvr.google.com/scene-viewer/";
+  var CRASH_MS = 4000;
+
+  function sceneViewerFailed() {
+    try {
+      return localStorage.getItem(SV_KEY) === "1";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** Opens Scene Viewer from a link /api/share made; false if it isn't one. */
+  function openSceneViewer(url, onFailed) {
+    if (typeof url !== "string" || url.indexOf(SV_LINK) !== 0) return false;
+    var left = 0;
+    function onChange() {
+      if (document.visibilityState === "hidden") {
+        left = Date.now();
+        return;
+      }
+      document.removeEventListener("visibilitychange", onChange);
+      if (left && Date.now() - left < CRASH_MS) {
+        try {
+          localStorage.setItem(SV_KEY, "1");
+        } catch (e) {}
+        onFailed();
+      }
+    }
+    document.addEventListener("visibilitychange", onChange);
+    setTimeout(function () {
+      document.removeEventListener("visibilitychange", onChange);
+    }, 60000);
+    window.location.href = url;
+    return true;
+  }
+
+  /** Android AR for one product: Scene Viewer, or AR inside Chrome where it failed. False: open the product page. */
+  function startAndroidAr(ar, onSceneViewerFailed, onFail) {
+    if (!sceneViewerFailed()) {
+      return openSceneViewer(ar.androidUrl, function () {
+        prepareAr(ar); // ready for the next tap
+        onSceneViewerFailed();
+      });
+    }
+    return launchAr(ar.modelUrl, onFail);
+  }
+
   function load(r) {
     var key = path(r);
     if (!cache[key]) {
@@ -154,7 +204,7 @@
     frames.push(frame);
     if (el.getAttribute("data-ar") !== "false" && platform() === "android") {
       load(r).then(function (data) {
-        if (data && data.mode !== "local") prepareAr(data.ar);
+        if (data && data.mode !== "local" && sceneViewerFailed()) prepareAr(data.ar);
       }, function () {});
     }
     el.replaceChildren(frame);
@@ -194,10 +244,15 @@
       } else if (event.data.type === "placioo:ar") {
         var request = event.data;
         var pageUrl = typeof request.pageUrl === "string" && request.pageUrl.indexOf(ORIGIN + "/") === 0 ? request.pageUrl : null;
-        var started = typeof request.modelUrl === "string" && launchAr(request.modelUrl, function () {
+        var source = event.source;
+        var openFallback = function () {
           if (pageUrl) window.open(pageUrl + "?ar=1", "_blank", "noopener");
-        });
-        if (!started && pageUrl) window.open(pageUrl + "?ar=1", "_blank", "noopener");
+        };
+        var ar = { androidUrl: request.androidUrl, modelUrl: request.modelUrl, placement: request.placement, scale: request.scale };
+        var started = typeof ar.modelUrl === "string" && startAndroidAr(ar, function () {
+          source.postMessage({ type: "placioo:ar-retry" }, ORIGIN); // the viewer asks for one more tap
+        }, openFallback);
+        if (!started) openFallback();
       } else if (event.data.type === "placioo:resize" && typeof event.data.height === "number") {
         frame.style.height = Math.max(120, Math.min(20000, Math.round(event.data.height))) + "px";
       } else if (event.data.type === "placioo:focus") {
@@ -257,7 +312,7 @@
         } else if (data.ar === null && data.mode !== "local") {
           host.hidden = true; // the owner turned AR off for this product
         } else {
-          prepareAr(data.ar);
+          if (sceneViewerFailed()) prepareAr(data.ar);
           if (!el.getAttribute("data-label") && data.label) text.textContent = data.label;
           if (data.mode !== "local") count(r, "view");
         }
@@ -290,9 +345,11 @@
     if (device === "desktop") return showQr(data, root, button);
     if (IN_APP.test(navigator.userAgent)) return openPage(data, r);
 
-    // Android: Google's AR viewer right here, else the product page (where it starts in one tap).
+    // Android: Google Scene Viewer, or AR inside Chrome where it crashed; else the product page.
     if (device === "android") {
-      var started = launchAr(data.ar.modelUrl, function () {
+      var started = startAndroidAr(data.ar, function () {
+        showNote(root, button, "Google's AR viewer closed", "It doesn't work on this phone yet. Tap the button again to see it in your room in the browser.");
+      }, function () {
         showNote(root, button, "AR couldn't start", "Allow the camera for this site in your browser and try again, or open the product page.");
       });
       if (started) return count(r, "ar");

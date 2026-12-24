@@ -39,13 +39,12 @@ export function parseArConfig(input: unknown): ArConfig {
 /**
  * Value for model-viewer's `ar-modes` attribute, in priority order.
  *
- * Android: Google's AR inside Chrome (WebXR, ARCore underneath), as on
- * modelviewer.dev. No Scene Viewer: since October 2026 Google app updates make
- * it crash on launch on every phone ("Google keeps stopping",
- * google-ar/arcore-android-sdk issues 1795 and 1797, google/model-viewer#5210,
- * even on modelviewer.dev's own example), so falling back to it would only
- * turn "no AR here" into a crash. Add it back once Google has fixed it.
- * The `sceneViewer` setting now means "Android".
+ * On Android our AR buttons open Google Scene Viewer themselves, through ARCore
+ * (sceneViewerIntent); model-viewer only runs the backup, AR inside Chrome
+ * (WebXR), on phones where Scene Viewer crashed (lib/ar/scene-viewer-backup).
+ * "scene-viewer" stays out: model-viewer opens it through the Google app,
+ * which crashes since October 2026 ("Google keeps stopping").
+ * The `sceneViewer` setting means "Android".
  */
 export function arModes(config: ArConfig): string {
   return [config.sceneViewer && "webxr", config.quickLook && "quick-look"].filter(Boolean).join(" ");

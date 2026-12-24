@@ -3,7 +3,10 @@
 import { Loader2, ScanLine, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { useDevice } from "@/hooks/use-device";
 import { arModes, type ArConfig } from "@/lib/ar/schema";
+import { openSceneViewer, sceneViewerFailedHere } from "@/lib/ar/scene-viewer-backup";
+import { sceneViewerIntent } from "@/lib/share/ar-links";
 import { avoidInvisibleArModels } from "@/lib/ar/webxr-fix";
 import type { ViewerLook } from "@/lib/catalog/viewer-look";
 import { cn } from "@/lib/utils";
@@ -36,7 +39,8 @@ export type ModelViewerElement = HTMLElement & { canActivateAR?: boolean; activa
  * can actually launch AR; everything else (desktop, unsupported phones) just
  * gets the interactive 3D view. Nothing here pretends AR works.
  *
- *  - Android: inside Chrome (WebXR); Google Scene Viewer where Chrome can't.
+ *  - Android: Google Scene Viewer through ARCore from our AR buttons; model-viewer's
+ *    AR inside Chrome (WebXR) on phones where it crashed (lib/ar/scene-viewer-backup).
  *  - iPhone/iPad Safari: AR Quick Look (a USDZ is generated on the fly from the model).
  */
 export function ArViewer({
@@ -54,6 +58,7 @@ export function ArViewer({
 }: ArViewerProps) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const device = useDevice();
   const [loaded, setLoaded] = useState(false);
   const element = useRef<ModelViewerElement | null>(null);
 
@@ -157,6 +162,13 @@ export function ArViewer({
             <button
               slot="ar-button"
               type="button"
+              onClick={(event) => {
+                // Android: Google Scene Viewer through ARCore; model-viewer's AR inside Chrome where it crashed.
+                if (device?.platform !== "android" || sceneViewerFailedHere()) return;
+                event.stopPropagation();
+                const pageUrl = window.location.href.split("#")[0];
+                openSceneViewer(sceneViewerIntent({ glbUrl: src, title: alt, pageUrl, scale: config.scale, placement: config.placement }), () => undefined);
+              }}
               className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ar px-5 py-3 text-sm font-semibold text-ar-foreground shadow-lg shadow-ar/30 outline-none focus-visible:ring-4 focus-visible:ring-ar/30"
             >
               <ScanLine className="size-4" aria-hidden />

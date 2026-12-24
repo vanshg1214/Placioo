@@ -54,7 +54,11 @@ describe("the data an AR button on another website reads", () => {
       qrUrl: "https://placioo.app/api/share/oak-co/oak-chair/qr",
       label: "See it in your room",
     });
-    expect(data.ar?.androidUrl).toBe("https://placioo.app/p/oak-co/oak-chair?ar=1");
+    // Android: Google Scene Viewer through ARCore, at real size, with the product page as the fallback.
+    expect(data.ar?.androidUrl.startsWith("intent://arvr.google.com/scene-viewer/1.2?mode=ar_only")).toBe(true);
+    expect(data.ar?.androidUrl).toContain("package=com.google.ar.core;");
+    expect(data.ar?.androidUrl).toContain(`file=${encodeURIComponent("https://cdn.example/v1/p1/model.glb")}`);
+    expect(data.ar?.androidUrl).toContain(encodeURIComponent("https://placioo.app/p/oak-co/oak-chair?ar=browser"));
     expect(data.ar?.iosUrl).toBe("https://cdn.example/v1/p1/model.usdz#allowsContentScaling=0");
   });
 

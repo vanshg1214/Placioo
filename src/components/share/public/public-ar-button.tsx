@@ -9,7 +9,9 @@ import { useDevice } from "@/hooks/use-device";
 import { describeArSupport } from "@/lib/ar/device";
 import type { SharedProduct } from "@/lib/catalog/snapshot";
 import { cn } from "@/lib/utils";
-import { askHostForAr, listenForHost } from "@/lib/share/host-bridge";
+import { noteSceneViewerFallback, openSceneViewer, sceneViewerFailedHere } from "@/lib/ar/scene-viewer-backup";
+import { sceneViewerIntent } from "@/lib/share/ar-links";
+import { askHostForAr, listenForHost, onHostArRetry } from "@/lib/share/host-bridge";
 import { qrTargetUrl } from "@/lib/share/qr-target";
 
 /* eslint-disable @next/next/no-img-element -- a generated data: URL needs no optimisation */
@@ -48,21 +50,36 @@ export function PublicArButton({
   onStart?: () => void;
 }) {
   const device = useDevice();
-  const [panel, setPanel] = useState<"qr" | "help" | null>(null);
+  const [panel, setPanel] = useState<"qr" | "help" | "retry" | null>(null);
   useEffect(listenForHost, []);
+  useEffect(() => noteSceneViewerFallback(window.location.search), []);
+  useEffect(() => onHostArRetry(() => setPanel("retry")), []);
   if (!product.ar) return null;
 
   const support = device ? describeArSupport({ device, arEnabled: true, hasArModel: true, canActivateAr: canActivate }) : null;
-  const help = support;
+  const help =
+    panel === "retry"
+      ? { title: "Google's AR viewer closed", message: `It doesn't work on this phone yet. Tap “${label}” again to see it in your room in the browser.` }
+      : support;
 
   async function start() {
     if (!support) return;
-    if (device?.platform === "android" && support.state === "ready" && window.self !== window.top) {
-      // On a brand's website: its page starts Google's AR viewer, else the product page opens.
-      const asked = askHostForAr({ modelUrl: product.model.url, pageUrl });
-      if (asked) return onStart?.();
-      window.open(`${pageUrl}?ar=1`, "_blank", "noopener");
-      return;
+    const ar = product.ar;
+    if (device?.platform === "android" && support.state === "ready" && ar) {
+      // Google Scene Viewer through ARCore; AR inside Chrome (below) on phones where it crashed.
+      const androidUrl = sceneViewerIntent({ glbUrl: product.model.url, title: product.name, pageUrl, scale: ar.scale, placement: ar.placement });
+      if (window.self !== window.top) {
+        // On a brand's website its page opens AR, else the product page opens.
+        if (askHostForAr({ androidUrl, modelUrl: product.model.url, placement: ar.placement, scale: ar.scale, pageUrl })) return onStart?.();
+        window.open(`${pageUrl}?ar=1`, "_blank", "noopener");
+        return;
+      }
+      if (!sceneViewerFailedHere()) {
+        setPanel(null);
+        onStart?.();
+        openSceneViewer(androidUrl, () => setPanel("retry"));
+        return;
+      }
     }
     if (support.state === "scan") return setPanel("qr");
     // Ask the viewer itself too: a quick tap can come before its answer has reached this button.

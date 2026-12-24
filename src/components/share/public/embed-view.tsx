@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { useDevice } from "@/hooks/use-device";
 import { toShareData } from "@/lib/share/share-data";
-import { askHostForAr, listenForHost } from "@/lib/share/host-bridge";
+import { askHostForAr, listenForHost, onHostArRetry } from "@/lib/share/host-bridge";
 import { startNativeAr } from "@/lib/share/start-ar";
 import { findSharedProduct, type ShareSnapshot } from "@/lib/catalog/snapshot";
 import { PublicLoading } from "./public-states";
@@ -56,10 +56,14 @@ function EmbedFrame({ snapshot, productSlug, options }: { snapshot: ShareSnapsho
   const onArStart = useProductTracking(snapshot.site.brand.slug, product.slug, "embed", element);
   const data = typeof window === "undefined" ? null : toShareData(snapshot, product, window.location.origin);
   useEffect(listenForHost, []);
+  const [retry, setRetry] = useState(false);
+  useEffect(() => onHostArRetry(() => setRetry(true)), []);
 
   function startAr() {
     if (!device || !data) return;
-    if (device.platform === "android" && data.ar && askHostForAr({ modelUrl: data.ar.modelUrl, pageUrl: data.pageUrl })) {
+    setRetry(false);
+    const ar = data.ar;
+    if (device.platform === "android" && ar && askHostForAr({ androidUrl: ar.androidUrl, modelUrl: ar.modelUrl, placement: ar.placement, scale: ar.scale, pageUrl: data.pageUrl })) {
       return onArStart();
     }
     const result = startNativeAr(data, device.platform);
@@ -83,6 +87,11 @@ function EmbedFrame({ snapshot, productSlug, options }: { snapshot: ShareSnapsho
           <ScanLine className="size-4" aria-hidden />
           {snapshot.site.arLabel}
         </button>
+      )}
+      {retry && (
+        <p role="status" className="absolute inset-x-3 top-3 rounded-lg bg-black/75 px-3 py-2 text-center text-[0.8125rem] leading-snug text-white">
+          Google&apos;s AR viewer doesn&apos;t work on this phone yet. Tap “{snapshot.site.arLabel}” again to see it in your room in the browser.
+        </p>
       )}
       {qr && data && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/35 p-4" onClick={() => setQr(false)}>
